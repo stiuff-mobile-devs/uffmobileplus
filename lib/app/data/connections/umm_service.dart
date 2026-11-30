@@ -35,24 +35,26 @@ class UmmService {
     }
   }
 
-   Future<List<GdiGroups>> getGdiGroups(String iduff, String token) async {
+  /// Grupos GDI (permissões) do usuário. Lança se a busca falhar, para quem
+  /// chama poder manter os grupos já salvos em vez de apagá-los (uma lista
+  /// vazia aqui tiraria, por exemplo, o acesso do operador à catraca).
+  Future<List<GdiGroups>> getGdiGroups(String iduff, String token) async {
     final path = '${Secrets.gdiGroupsPath}/$iduff${Secrets.gdiGroupsQuery}';
     var uri = Uri.https(Secrets.gdiGroupsHost, path);
-    try {
-      final response = await http.get(
-        uri,
-        headers: {'Authorization': 'Bearer $token'},
-      );
+    final response = await http
+        .get(uri, headers: {'Authorization': 'Bearer $token'})
+        .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 200) {
-        List<dynamic> jsonResponse = jsonDecode(response.body);
-        return jsonResponse.map((group) => GdiGroups.fromJson(group)).toList();
-      }
-    } catch (e, s) {
-      CrashReporter.recordError(e, s, reason: 'buscar grupos gdi');
-      debugPrint("Erro ao buscar grupos GDI: $e");
-      return [];
+    if (response.statusCode != 200) {
+      throw HttpException('Grupos GDI responderam ${response.statusCode}');
     }
-    return [];
+    final jsonResponse = jsonDecode(response.body);
+    if (jsonResponse is! List) {
+      throw const FormatException('Grupos GDI em formato inesperado');
+    }
+    return jsonResponse
+        .whereType<Map<String, dynamic>>()
+        .map(GdiGroups.fromJson)
+        .toList();
   }
 }

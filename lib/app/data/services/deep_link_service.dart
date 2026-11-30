@@ -130,7 +130,12 @@ class DeepLinkService {
     if (targetRoute != null) {
       print('✅ Navegando para: $targetRoute');
 
-      _navigateOrQueue(targetRoute, queryParams.isEmpty ? null : queryParams);
+      // O link de perfil abre sempre a escolha (quem já tem perfil ia
+      // direto para a Home e o link não fazia nada).
+      final arguments = targetRoute == Routes.CHOOSE_PROFILE
+          ? {...queryParams, 'ask_selection': 'true'}
+          : (queryParams.isEmpty ? null : queryParams);
+      _navigateOrQueue(targetRoute, arguments);
     } else {
       print('⚠️ Rota não mapeada para path: $path');
       // Mantém o fluxo atual da app quando o link não pertence a uma rota mapeada.

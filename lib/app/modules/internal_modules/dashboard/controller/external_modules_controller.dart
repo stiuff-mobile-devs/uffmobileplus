@@ -38,7 +38,7 @@ class ExternalModulesController extends GetxController {
       page: Routes.CARTEIRINHA_DIGITAL,
       url: '',
       interrogation: false,
-      availableFor: everyoneLogged,
+      availableFor: loggedOrUnknownBond,
       gdiGroups: null,
     ),
 

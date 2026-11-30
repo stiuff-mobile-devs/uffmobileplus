@@ -49,7 +49,7 @@ class RestaurantModulesController extends GetxController {
       page: Routes.PAY_RESTAURANT,
       url: '',
       interrogation: false,
-      availableFor: everyoneLogged,
+      availableFor: loggedOrUnknownBond,
       gdiGroups: null,
     ),
 
@@ -59,7 +59,7 @@ class RestaurantModulesController extends GetxController {
       page: Routes.RECHARGE_CARD,
       url: '',
       interrogation: false,
-      availableFor: everyoneLogged,
+      availableFor: loggedOrUnknownBond,
       gdiGroups: null,
     ),
 
@@ -69,7 +69,7 @@ class RestaurantModulesController extends GetxController {
       page: Routes.BALANCE_STATEMENT,
       url: '',
       interrogation: false,
-      availableFor: everyoneLogged,
+      availableFor: loggedOrUnknownBond,
       gdiGroups: null,
     ),
 
@@ -79,7 +79,10 @@ class RestaurantModulesController extends GetxController {
       page: Routes.CATRACA_ONLINE,
       url: '',
       interrogation: false,
-      availableFor: everyone,
+      // Vínculo desconhecido vê o restaurante, mas não a catraca.
+      availableFor: everyone
+          .where((p) => p != ProfileTypes.unknown_bond)
+          .toList(),
       gdiGroups: [
         GdiGroups(
           GdiGroupsEnum.controladoresDeAcesso.id,

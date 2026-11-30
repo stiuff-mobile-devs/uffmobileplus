@@ -2,17 +2,18 @@ import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/models/user_data.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/repository/user_data_repository.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/utils/crash_reporter_user.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/iduff/services/auth_iduff_service.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
+import 'package:uffmobileplus/app/utils/support_contacts.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
+import 'package:uffmobileplus/app/utils/ui_components/copy_email_chip.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
-const String _supportEmail = 'atendimento@id.uff.br';
+const String _supportEmail = SupportContacts.iduffEmail;
 
 class AuthIduffController extends GetxController {
   late final AuthIduffService _authIduffService;
@@ -118,7 +119,7 @@ class AuthIduffController extends GetxController {
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 8),
-              const _CopyEmailChip(email: _supportEmail),
+              const CopyEmailChip(email: _supportEmail),
             ],
           ],
         ),
@@ -247,57 +248,3 @@ class AuthIduffController extends GetxController {
   }
 }
 
-/// Chip que copia o e-mail do suporte e mostra a confirmação no próprio chip
-/// (um snackbar ficaria escondido atrás do diálogo).
-class _CopyEmailChip extends StatefulWidget {
-  final String email;
-  const _CopyEmailChip({required this.email});
-
-  @override
-  State<_CopyEmailChip> createState() => _CopyEmailChipState();
-}
-
-class _CopyEmailChipState extends State<_CopyEmailChip> {
-  bool _copied = false;
-
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.email));
-    if (!mounted) return;
-    setState(() => _copied = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: _copy,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _copied ? Icons.check_rounded : Icons.copy_rounded,
-                color: _copied ? Colors.greenAccent : Colors.white70,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  _copied ? 'email_copiado_area_transferencia'.tr : widget.email,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

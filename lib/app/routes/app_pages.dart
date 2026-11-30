@@ -314,7 +314,9 @@ abstract class AppPages {
       name: Routes.CHOOSE_PROFILE,
       page: () => ChooseProfilePage(),
       bindings: [
-        ChooseProfileBindings(), UserDataBindings(),
+        AuthIduffBindings(),
+        ChooseProfileBindings(),
+        UserDataBindings(),
       ],
     ),
 

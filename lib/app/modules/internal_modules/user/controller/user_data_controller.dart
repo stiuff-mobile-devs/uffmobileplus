@@ -24,9 +24,10 @@ class UserDataController extends GetxController {
     try {
       UserData? existingUserData = await _userDataRepository.getUserData();
 
-      String? iduff =
-          await _userDataRepository.getIduff() ??
-          userUmm.activeBond?.objects?.outerObject?[0].usuario?.iduff;
+      final outer = userUmm.activeBond?.objects?.outerObject;
+      final umUser = (outer != null && outer.isNotEmpty) ? outer[0].usuario : null;
+
+      String? iduff = await _userDataRepository.getIduff() ?? umUser?.iduff;
 
       // QR code e validade vêm do SACI. Se ele falhar ou demorar, o login
       // segue sem esses dados (a carteirinha tenta de novo ao abrir).
@@ -84,32 +85,36 @@ class UserDataController extends GetxController {
           curso = userUmm.pos?.alunos?[posIndex].cursoNome;
         }
       }
-      String? nomeSocial =
-          userUmm.grad?.matriculas?[gradIndex ?? 0].identificacao?.nomesocial;
+      // Graduação sem dados na UMM pode vir com a lista vazia: o [0] quebrava.
+      final gradList = userUmm.grad?.matriculas;
+      final gradPos = gradIndex ?? 0;
+      String? nomeSocial = (gradList != null && gradPos < gradList.length)
+          ? gradList[gradPos].identificacao?.nomesocial
+          : null;
 
-      name ??= userUmm.activeBond?.objects?.outerObject?[0].usuario?.nome;
-
-      if (bondIndex != null) {
-        bond =
-            userUmm
-                .activeBond
-                ?.objects
-                ?.outerObject?[1]
-                .innerObjects?[bondIndex]
-                .vinculacao
-                ?.vinculo;
-
-        bondId =
-            userUmm
-                .activeBond
-                ?.objects
-                ?.outerObject?[1]
-                .innerObjects?[bondIndex]
-                .vinculacao
-                ?.id;
+      name ??= umUser?.nome;
+      // Sem a UMM (ex.: vínculo desconhecido), usa o nome que veio do IdUFF.
+      if (name == null || name.isEmpty) {
+        final idName = (await _userDataRepository.getUserIduffModel())?.fullName;
+        if (idName != null && idName.isNotEmpty && idName != '-') name = idName;
       }
 
-      List<GdiGroups>? gdiGroups = await getPersonalGdiGroups(iduff ?? "-");
+      if (bondIndex != null && outer != null && outer.length > 1) {
+        final vinculacao = outer[1].innerObjects?[bondIndex].vinculacao;
+        bond = vinculacao?.vinculo;
+        bondId = vinculacao?.id;
+      }
+
+      // Grupos GDI (permissões). Se a busca falhar (ex.: sem internet), o
+      // salvamento segue com os grupos já salvos da mesma pessoa.
+      List<GdiGroups>? gdiGroups;
+      try {
+        gdiGroups = await getPersonalGdiGroups(iduff ?? "-");
+      } catch (e, s) {
+        CrashReporter.recordError(e, s, reason: 'buscar grupos gdi ao salvar perfil');
+        debugPrint('Erro ao buscar grupos GDI: $e');
+        gdiGroups = sameUser ? existingUserData?.gdiGroups : const [];
+      }
       String accessToken = await _auth.getAccessToken() ?? "";
 
       final userData = UserData(
@@ -179,7 +184,11 @@ class UserDataController extends GetxController {
 
   //Se ele não achar tem que colocar um -
   int? _findActiveBond(UserUmmModel userUmm, String targetMatricula) {
-    final bondsList = userUmm.activeBond?.objects?.outerObject?[1].innerObjects;
+    // Sem matrícula (vínculo desconhecido) não há vínculo a procurar.
+    if (targetMatricula.isEmpty) return null;
+    final outer = userUmm.activeBond?.objects?.outerObject;
+    if (outer == null || outer.length < 2) return null;
+    final bondsList = outer[1].innerObjects;
     if (bondsList == null || bondsList.isEmpty) return null;
 
     final idx = bondsList.indexWhere((io) {

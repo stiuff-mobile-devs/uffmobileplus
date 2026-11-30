@@ -28,6 +28,13 @@ enum ProfileTypes {
   outsourced,
   @HiveField(6)
   post_doc_researcher_student,
+
+  /// Entrou pelo IdUFF, mas o vínculo não foi carregado (UMM fora do ar) ou
+  /// é de um tipo que o app não trata. Vê os módulos públicos, a carteirinha
+  /// e o restaurante (sem a catraca). Salvo sem matrícula: o app tenta a UMM
+  /// de novo na próxima abertura.
+  @HiveField(7)
+  unknown_bond,
 }
 
 List<ProfileTypes> everyoneLogged = [
@@ -44,5 +51,14 @@ List<ProfileTypes> everyone = [
   ProfileTypes.teacher,
   ProfileTypes.employee,
   ProfileTypes.outsourced,
+  ProfileTypes.post_doc_researcher_student,
   ProfileTypes.anonymous,
+  ProfileTypes.unknown_bond,
+];
+
+/// Perfis logados mais o "vínculo desconhecido" (carteirinha e serviços do
+/// restaurante, exceto a catraca).
+List<ProfileTypes> loggedOrUnknownBond = [
+  ...everyoneLogged,
+  ProfileTypes.unknown_bond,
 ];

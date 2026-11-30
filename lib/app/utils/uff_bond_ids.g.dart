@@ -27,6 +27,8 @@ class ProfileTypesAdapter extends TypeAdapter<ProfileTypes> {
         return ProfileTypes.outsourced;
       case 6:
         return ProfileTypes.post_doc_researcher_student;
+      case 7:
+        return ProfileTypes.unknown_bond;
       default:
         return ProfileTypes.anonymous;
     }
@@ -55,6 +57,9 @@ class ProfileTypesAdapter extends TypeAdapter<ProfileTypes> {
         break;
       case ProfileTypes.post_doc_researcher_student:
         writer.writeByte(6);
+        break;
+      case ProfileTypes.unknown_bond:
+        writer.writeByte(7);
         break;
     }
   }

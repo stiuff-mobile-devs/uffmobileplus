@@ -27,6 +27,7 @@ class MealPrices {
       case ProfileTypes.post_doc_researcher_student:
         return staff;
       case ProfileTypes.anonymous:
+      case ProfileTypes.unknown_bond:
       case null:
         return null;
     }
@@ -48,6 +49,7 @@ class MealPrices {
       case ProfileTypes.post_doc_researcher_student:
         return 'ru_pos_doc';
       case ProfileTypes.anonymous:
+      case ProfileTypes.unknown_bond:
       case null:
         return null;
     }

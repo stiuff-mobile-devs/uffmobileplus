@@ -93,6 +93,13 @@ São os módulos mais usados do app. **Antes de alterar qualquer regra de negóc
 - **Termos da catraca** (textos ao operador): a refeição é **Debitada** (validada no SCTM, verde), **Pendente** (salva no aparelho por fora do SCTM, laranja) ou **Registrada** (enviada ao Firebase, azul). O selo do topo é **SCTM ativo** / **Contingência**. Não use "offline" para a refeição.
 - Todas as telas da catraca usam `catracaAppBar(title:, onRefresh:)` (`catraca/utils/catraca_app_bar.dart`): `AppBars` + botão de atualizar + "?" que abre a tela de informações (`Routes.CATRACA_INFO`). O estado online/offline aparece no `CatracaStatusBadge`, no corpo da tela.
 
+### Escolha de Perfil e perfil "vínculo desconhecido"
+Relatório em `relatorio_choose_profile.md`; regra das opções em `choose_profile/utils/profile_options.dart` (função pura, testada em `test/choose_profile/`).
+- A Escolha de Perfil **não desloga** por erro: falha da UMM mostra "Recarregar / Entrar mesmo assim"; vínculo ausente ou não tratado (ex.: EAD `8`) mostra "Vínculo não encontrado" (Reconectar, e-mail do atendimento, Continuar). Só o botão "Sair" (erro ao gravar) desloga, via `BondActions.logoutIduff()`.
+- `ProfileTypes.unknown_bond` (`@HiveField(7)`): quem entrou pelo IdUFF sem vínculo reconhecido. Está em `everyone` (módulos públicos) e em `loggedOrUnknownBond` (Carteirinha; pagar/recarregar/extrato do Restaurante); a catraca do menu do Restaurante o exclui; `MealPrices` devolve `null`. É salvo **sem matrícula**, então a próxima abertura volta à escolha e tenta a UMM. Ao criar um módulo, decida se ele entra para esse perfil.
+- `UmmService.getGdiGroups` **lança** na falha; `saveUserData` mantém os grupos já salvos da mesma pessoa (uma lista vazia tiraria permissões, ex.: catraca).
+- Ao mudar `uff_bond_ids.dart`, regenere com build_runner e **restaure os outros `.g.dart`** se ele reescrevê-los (inclusive o da catraca).
+
 ### Login IdUFF (`internal_modules/login/modules/iduff`)
 Relatório completo em `relatorio_login_iduff.md`; testes em `test/login/auth_iduff_service_test.dart`.
 - `authorize()` devolve `AuthResult` com o motivo (`IduffLoginFailure`) e `clearSession`; o texto traduzido fica no controller. **Códigos mostrados ao usuário (mantenha o significado, o suporte usa):** 001 página do IdUFF não abriu, 002 troca do código falhou, 003 inesperado, 004 `userinfo`/perfil, 005 tempo esgotado. Cancelar não mostra aviso; sem internet mostra aviso sem código.

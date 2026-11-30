@@ -22,7 +22,7 @@ class UserUMMProvider {
       final apiResponse = await http.get(url, headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
-        },);
+        },).timeout(const Duration(seconds: 20));
 
       final statusCode = apiResponse.statusCode;
       final body = apiResponse.body;
