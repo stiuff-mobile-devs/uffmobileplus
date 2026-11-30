@@ -46,6 +46,7 @@ class HomePageController extends GetxController {
   final userMatricula = ''.obs;
   final userEmail = ''.obs;
   final userCourse = ''.obs;
+  final userStatus = ''.obs;
   final userPhotoUrl = ''.obs;
 
   final shortcutRoutes = <String>[].obs;
@@ -147,6 +148,7 @@ class HomePageController extends GetxController {
       }.contains(_externalModulesServices.getUserProfileType());
       userMatricula.value = _externalModulesServices.getUserMatricula();
       userCourse.value = _externalModulesServices.getUserCourse();
+      userStatus.value = _externalModulesServices.getUserStatus();
       userPhotoUrl.value =
           _externalModulesServices.getUserPhotoUrl() ??
           _externalModulesServices.getUserPhotoUrlGoogle() ??
@@ -174,6 +176,7 @@ class HomePageController extends GetxController {
       userMatricula.value = '-';
       userEmail.value = '-';
       userCourse.value = '-';
+      userStatus.value = '';
       userPhotoUrl.value = '';
     }
   }

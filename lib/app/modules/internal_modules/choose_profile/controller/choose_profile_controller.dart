@@ -76,18 +76,24 @@ class ChooseProfileController extends GetxController {
       iduff = await _userDataRepository.getIduff();
       _user = (await _userDataRepository.getUserData()) ?? UserData();
       _checkControlPermission();
-
-      final hasMatricula = (_user.matricula ?? '').isNotEmpty;
-      if (!askSelection && hasMatricula) {
-        Get.offAllNamed(Routes.HOME);
-        return;
-      }
+      // Não pula mais direto para a Home com os dados salvos: os vínculos
+      // são buscados em toda abertura, para status, curso e perfis ficarem
+      // em dia. Se a busca falhar, dá para continuar com os dados salvos.
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'abrir escolha de perfil');
       debugPrint('Erro ao abrir a escolha de perfil: $e');
     }
     await fetchData();
   }
+
+  /// Perfil escolhido antes e salvo no aparelho (aluno ou servidor; não
+  /// conta anônimo nem vínculo desconhecido).
+  bool get hasSavedProfile =>
+      (_user.matricula ?? '').isNotEmpty &&
+      everyoneLogged.contains(_user.profileType);
+
+  /// Dados do último vínculo salvo, para o cartão do aviso de erro.
+  UserData get savedUser => _user;
 
   void _checkControlPermission() {
     try {
@@ -145,6 +151,18 @@ class ChooseProfileController extends GetxController {
       return;
     }
 
+    // Abertura normal: o perfil salvo ainda existe na UMM → atualiza os
+    // dados dele (status, curso, grupos) e segue para a Home, sem perguntar.
+    if (!askSelection && hasSavedProfile) {
+      final saved = result.all.where(
+        (o) => o.type == _user.profileType && o.matricula == _user.matricula,
+      );
+      if (saved.isNotEmpty) {
+        await choose(saved.first);
+        return;
+      }
+    }
+
     final single = result.single;
     if (single != null && !askSelection) {
       await choose(single);
@@ -163,16 +181,16 @@ class ChooseProfileController extends GetxController {
   /// para o app tentar a UMM de novo na próxima abertura. Vindo do "Trocar
   /// matrícula" com um perfil já salvo, volta para a Home sem mudar nada.
   Future<void> enterWithUnknownBond() async {
-    final hasProfile =
-        _user.profileType != null &&
-        _user.profileType != ProfileTypes.anonymous &&
-        _user.profileType != ProfileTypes.unknown_bond;
-    if (askSelection && hasProfile) {
+    if (askSelection && hasSavedProfile) {
       Get.offAllNamed(Routes.HOME);
       return;
     }
     await _save(ProfileTypes.unknown_bond, '');
   }
+
+  /// "Continuar com estes dados" (a UMM falhou e há um perfil salvo): entra
+  /// com os dados do último vínculo, sem alterar nada.
+  void continueWithSavedProfile() => Get.offAllNamed(Routes.HOME);
 
   Future<void> _save(ProfileTypes profileType, String matricula) async {
     isSaving.value = true;

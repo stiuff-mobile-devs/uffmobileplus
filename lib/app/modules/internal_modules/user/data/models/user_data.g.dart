@@ -36,13 +36,15 @@ class UserDataAdapter extends TypeAdapter<UserData> {
       lastRegisteredTokenCdcMethod: fields[16] as String?,
       userGoogleModel: fields[17] as UserGoogleModel?,
       userIduffModel: fields[18] as UserIduffModel?,
+      statusMatricula: fields[19] as String?,
+      vinculoAtualizadoEm: fields[20] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, UserData obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(21)
       ..writeByte(0)
       ..write(obj.name)
       ..writeByte(1)
@@ -80,7 +82,11 @@ class UserDataAdapter extends TypeAdapter<UserData> {
       ..writeByte(17)
       ..write(obj.userGoogleModel)
       ..writeByte(18)
-      ..write(obj.userIduffModel);
+      ..write(obj.userIduffModel)
+      ..writeByte(19)
+      ..write(obj.statusMatricula)
+      ..writeByte(20)
+      ..write(obj.vinculoAtualizadoEm);
   }
 
   @override

@@ -90,6 +90,12 @@ class ExternalModulesServices extends GetxService {
     return _userData.dataValidadeMatricula ?? "";
   }
 
+  /// Status do vínculo (ex.: "Ativo"), como a UMM mandou. Vazio para
+  /// servidores e para quem ainda não teve o vínculo atualizado.
+  String getUserStatus() {
+    return _userData.statusMatricula ?? "";
+  }
+
   String getUserBond() {
     return _userData.bond ?? "";
   }

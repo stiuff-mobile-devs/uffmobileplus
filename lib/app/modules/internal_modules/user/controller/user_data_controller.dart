@@ -62,6 +62,7 @@ class UserDataController extends GetxController {
       String? bond;
       String? bondId;
       String? matricula = targetMatricula;
+      String? status;
 
       String? fotoUrl = await _userDataRepository.getPhotoUrl();
 
@@ -76,6 +77,7 @@ class UserDataController extends GetxController {
               userUmm.grad?.matriculas?[gradIndex].identificacao?.nome;
 
           curso = userUmm.grad?.matriculas?[gradIndex].nomeCurso;
+          status = userUmm.grad?.matriculas?[gradIndex].statusMatricula;
         }
       } else if (profileType == ProfileTypes.pos) {
         posIndex = _findActivePos(userUmm, targetMatricula);
@@ -83,6 +85,7 @@ class UserDataController extends GetxController {
         if (posIndex != null) {
           name = userUmm.pos?.alunos?[posIndex].nome;
           curso = userUmm.pos?.alunos?[posIndex].cursoNome;
+          status = userUmm.pos?.alunos?[posIndex].situacao;
         }
       }
       // Graduação sem dados na UMM pode vir com a lista vazia: o [0] quebrava.
@@ -137,6 +140,10 @@ class UserDataController extends GetxController {
         lastRegisteredTokenCdcMethod: existingUserData?.lastRegisteredTokenCdcMethod,
         userGoogleModel: existingUserData?.userGoogleModel,
         userIduffModel: existingUserData?.userIduffModel,
+        statusMatricula: status,
+        // Vínculo desconhecido não veio da UMM: sem data de atualização.
+        vinculoAtualizadoEm:
+            profileType == ProfileTypes.unknown_bond ? null : DateTime.now(),
       );
       return await _userDataRepository.saveUserData(userData);
     } catch (e) {

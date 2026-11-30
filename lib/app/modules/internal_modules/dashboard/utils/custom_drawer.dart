@@ -87,6 +87,7 @@ class _ProfileCard extends StatelessWidget {
           name: name,
           matricula: controller.userMatricula.value,
           course: controller.userCourse.value,
+          status: controller.userStatus.value,
           photoUrl: photoUrl,
         );
       }
@@ -109,12 +110,16 @@ class _StudentIdCard extends StatelessWidget {
     required this.name,
     required this.matricula,
     required this.course,
+    required this.status,
     required this.photoUrl,
   });
 
   final String name;
   final String matricula;
   final String course;
+
+  /// Status do vínculo (ex.: "Ativo"); vazio não mostra a linha.
+  final String status;
   final String photoUrl;
 
   @override
@@ -193,6 +198,8 @@ class _StudentIdCard extends StatelessWidget {
                               }),
                             ),
                           if (course.isNotEmpty) _InfoLine(course),
+                          if (status.isNotEmpty)
+                            _InfoLine('${'status'.tr}: $status'),
                         ],
                       ),
                     ),

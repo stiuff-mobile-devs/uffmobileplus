@@ -62,6 +62,15 @@ class UserData extends HiveObject {
   @HiveField(18)
   UserIduffModel? userIduffModel;
 
+  /// Status do vínculo escolhido, como a UMM manda (graduação:
+  /// `statusMatricula`; pós: `situacao`). Vazio para servidores.
+  @HiveField(19)
+  String? statusMatricula;
+
+  /// Quando os dados do vínculo foram atualizados pela UMM pela última vez.
+  @HiveField(20)
+  DateTime? vinculoAtualizadoEm;
+
   UserData({
     this.name,
     this.nomesocial,
@@ -82,6 +91,8 @@ class UserData extends HiveObject {
     this.lastRegisteredTokenCdcMethod,
     this.userGoogleModel,
     this.userIduffModel,
+    this.statusMatricula,
+    this.vinculoAtualizadoEm,
   });
 
   factory UserData.fromJson(Map<String, dynamic> json) {
@@ -127,6 +138,10 @@ class UserData extends HiveObject {
       userIduffModel: json['userIduffModel'] != null 
           ? UserIduffModel.fromJson(Map<String, dynamic>.from(json['userIduffModel'])) 
           : null,
+      statusMatricula: json['statusMatricula'] as String?,
+      vinculoAtualizadoEm: DateTime.tryParse(
+        json['vinculoAtualizadoEm']?.toString() ?? '',
+      ),
     );
   }
 
@@ -151,6 +166,8 @@ class UserData extends HiveObject {
       'lastRegisteredTokenCdcMethod': lastRegisteredTokenCdcMethod,
       'userGoogleModel': userGoogleModel?.toJson(),
       'userIduffModel': userIduffModel?.toJson(),
+      'statusMatricula': statusMatricula,
+      'vinculoAtualizadoEm': vinculoAtualizadoEm?.toIso8601String(),
     };
   }
 

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/choose_profile/controller/choose_profile_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/choose_profile/utils/profile_options.dart';
+import 'package:uffmobileplus/app/modules/internal_modules/user/data/models/user_data.dart';
+import 'package:uffmobileplus/app/utils/uff_bond_ids.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
 import 'package:uffmobileplus/app/utils/support_contacts.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
@@ -54,6 +56,18 @@ class ChooseProfilePage extends GetView<ChooseProfileController> {
               child: switch (status) {
                 ChooseProfileStatus.loading => const SizedBox.shrink(),
                 ChooseProfileStatus.list => _list(controller.options.value),
+                ChooseProfileStatus.loadError when controller.hasSavedProfile =>
+                  _Notice(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'perfil_erro_atualizar_titulo'.tr,
+                    message: 'perfil_erro_atualizar_msg'.tr,
+                    extra: _SavedProfileCard(user: controller.savedUser),
+                    primaryLabel: 'perfil_recarregar'.tr,
+                    primaryIcon: Icons.refresh_rounded,
+                    onPrimary: controller.fetchData,
+                    secondaryLabel: 'perfil_continuar_dados_salvos'.tr,
+                    onSecondary: controller.continueWithSavedProfile,
+                  ),
                 ChooseProfileStatus.loadError => _Notice(
                   icon: Icons.cloud_off_rounded,
                   title: 'perfil_erro_carregar_titulo'.tr,
@@ -189,7 +203,11 @@ class _Notice extends StatelessWidget {
     required this.secondaryLabel,
     required this.onSecondary,
     this.support = false,
+    this.extra,
   });
+
+  /// Conteúdo extra entre a mensagem e os botões (ex.: último vínculo).
+  final Widget? extra;
 
   final IconData icon;
   final String title;
@@ -232,6 +250,10 @@ class _Notice extends StatelessWidget {
                 height: 1.4,
               ),
             ),
+            if (extra != null) ...[
+              const SizedBox(height: 20),
+              extra!,
+            ],
             if (support) ...[
               const SizedBox(height: 16),
               Text(
@@ -277,6 +299,95 @@ class _Notice extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Cartão do último vínculo salvo no aparelho, mostrado quando a UMM falhou
+/// e dá para continuar com esses dados.
+class _SavedProfileCard extends StatelessWidget {
+  const _SavedProfileCard({required this.user});
+
+  final UserData user;
+
+  static String? _profileKey(ProfileTypes? type) => switch (type) {
+    ProfileTypes.grad => 'graduacao',
+    ProfileTypes.pos => 'pos_graduacao',
+    ProfileTypes.teacher => 'docente',
+    ProfileTypes.employee => 'tecnico_administrativo',
+    ProfileTypes.outsourced => 'terceirizado',
+    ProfileTypes.post_doc_researcher_student => 'perfil_pos_doutorado',
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (user.nomesocial?.isNotEmpty ?? false)
+        ? user.nomesocial!
+        : (user.name ?? '');
+    final profileKey = _profileKey(user.profileType);
+    final course = user.curso ?? '';
+    final firstLine = [
+      if (profileKey != null) profileKey.tr,
+      if (course.isNotEmpty) course,
+    ].join(' · ');
+    final status = user.statusMatricula ?? '';
+    final secondLine = [
+      'matricula_label'.trParams({'matricula': user.matricula ?? ''}),
+      if (status.isNotEmpty) '${'status'.tr}: $status',
+    ].join(' · ');
+    final updated = user.vinculoAtualizadoEm?.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'perfil_ultimo_vinculo'.tr,
+            style: TextStyle(
+              color: AppColors.lightBlue(),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (name.isNotEmpty)
+            Text(
+              name.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          if (firstLine.isNotEmpty)
+            Text(
+              firstLine,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          Text(
+            secondLine,
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          if (updated != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'perfil_atualizado_em'.trParams({
+                'data': '${two(updated.day)}/${two(updated.month)}/${updated.year}',
+              }),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
+        ],
       ),
     );
   }

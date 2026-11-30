@@ -90,6 +90,8 @@ class UserIduffProvider {
           ..gdiGroups = null
           ..accessToken = null
           ..profileType = null
+          ..statusMatricula = null
+          ..vinculoAtualizadoEm = null
           ..userIduffModel = null;
         await userData.save();
         return "success";
