@@ -56,6 +56,8 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/catraca/utils/leitor_qr_code.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/ui/restaurant_modules_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/uniteve/bindings/uniteve_bindings.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/bindings/uniteve_info_bindings.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/ui/uniteve_info_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/uniteve/ui/uniteve_contato_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/uniteve/ui/uniteve_historia_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/uniteve/ui/uniteve_page.dart';
@@ -330,6 +332,11 @@ abstract class AppPages {
       name: Routes.UNITEVE_CONTATO,
       page: () => UniteveContatoPage(),
       bindings: [UniteveBindings()],
+    ),
+    GetPage(
+      name: Routes.UNITEVE_INFO,
+      page: () => const UniteveInfoPage(),
+      binding: UniteveInfoBindings(),
     ),
 
     GetPage(

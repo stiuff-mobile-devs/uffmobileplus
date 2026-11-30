@@ -30,9 +30,9 @@ class UnitevePage extends GetView<UniteveController> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.more_vert_rounded),
-            tooltip: 'mais_opcoes'.tr,
-            onPressed: controller.showMoreOptions,
+            icon: const Icon(Icons.help_outline_rounded),
+            tooltip: 'utv_info_titulo'.tr,
+            onPressed: controller.openInfo,
           ),
         ],
       ),

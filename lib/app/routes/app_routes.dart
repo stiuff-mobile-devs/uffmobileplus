@@ -49,6 +49,7 @@ abstract class Routes {
   static const UNITEVE = '/uniteve';
   static const UNITEVE_HISTORIA = '/uniteve-historia';
   static const UNITEVE_CONTATO = '/uniteve-contato';
+  static const UNITEVE_INFO = '/uniteve-info';
 
   // Monitora UFF
   static const MONITORA_UFF = '/monitora_uff';

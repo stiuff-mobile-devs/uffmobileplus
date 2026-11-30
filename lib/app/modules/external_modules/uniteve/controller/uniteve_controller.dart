@@ -89,22 +89,6 @@ class UniteveController extends GetxController {
     );
   }
 
-  Future<void> showMoreOptions() async {
-    final route = await AppPopups.choose<String>(
-      title: 'uniteve'.tr,
-      options: [
-        PopupOption(
-          value: Routes.UNITEVE_HISTORIA,
-          label: 'historia'.tr,
-          icon: Icons.history_edu_rounded,
-        ),
-        PopupOption(
-          value: Routes.UNITEVE_CONTATO,
-          label: 'contato'.tr,
-          icon: Icons.contact_mail_outlined,
-        ),
-      ],
-    );
-    if (route != null) Get.toNamed(route);
-  }
+  /// Botão "?": tela de informações (História, Contato, versões).
+  void openInfo() => Get.toNamed(Routes.UNITEVE_INFO);
 }
