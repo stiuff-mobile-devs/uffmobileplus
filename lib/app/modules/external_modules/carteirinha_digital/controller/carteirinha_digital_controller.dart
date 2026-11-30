@@ -69,6 +69,9 @@ class CarteirinhaDigitalController extends GetxController {
     validity.value = _externalModulesServices.getUserValidity();
   }
 
+  /// Tempo máximo da atualização do QR code e da validade.
+  static const Duration _refreshTimeout = Duration(seconds: 20);
+
   /// Busca no SACI o QR code e a validade. Com [silent], uma falha não
   /// mostra aviso (abrir a carteirinha sem internet é uso normal).
   Future<void> refreshCarteirinha({bool silent = false}) async {
@@ -78,7 +81,12 @@ class CarteirinhaDigitalController extends GetxController {
 
     isRefreshing.value = true;
     try {
-      await _externalModulesServices.refreshCarteirinhaData();
+      // IdUFF (token) e SACI não têm limite de tempo próprio; com sinal ruim
+      // a resposta podia nunca chegar e o carregamento sob o QR ficava
+      // infinito. Depois de [_refreshTimeout] desiste e fica o QR salvo.
+      await _externalModulesServices.refreshCarteirinhaData().timeout(
+        _refreshTimeout,
+      );
       await _loadSaved();
       await CarteirinhaLastUpdate.save(
         _externalModulesServices.getUserStorageKey(),
