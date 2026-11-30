@@ -1,25 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:uffmobileplus/app/modules/external_modules/uniteve/controller/uniteve_controller.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 
-class UniteveContatoPage extends GetView<UniteveController> {
+class UniteveContatoPage extends StatelessWidget {
   const UniteveContatoPage({super.key});
 
-    @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('uniteve'.tr),
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(gradient: AppColors.appBarTopGradient()),
-        ),
-      ),
+      backgroundColor: AppColors.darkBlue(),
+      appBar: AppBars.build(title: 'contato'.tr),
       body: SingleChildScrollView(
         child: Container(
           width: double.infinity,

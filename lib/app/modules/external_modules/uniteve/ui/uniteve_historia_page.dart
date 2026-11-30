@@ -1,26 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
-import 'package:uffmobileplus/app/modules/external_modules/uniteve/controller/uniteve_controller.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 
-class UniteveHistoriaPage extends GetView<UniteveController> {
+class UniteveHistoriaPage extends StatelessWidget {
   const UniteveHistoriaPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('uniteve'.tr),
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(gradient: AppColors.appBarTopGradient()),
-        ),
-      ),
+      backgroundColor: AppColors.darkBlue(),
+      appBar: AppBars.build(title: 'historia'.tr),
       body: SingleChildScrollView(
         child: Container(
           width: double.infinity,

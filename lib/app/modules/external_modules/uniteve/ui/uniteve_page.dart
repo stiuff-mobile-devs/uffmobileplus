@@ -2,12 +2,13 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
-import 'package:googleapis/youtube/v3.dart' as youtube;
 import 'package:uffmobileplus/app/modules/external_modules/uniteve/controller/uniteve_controller.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/models/uniteve_playlist.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/models/uniteve_video.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 import 'package:uffmobileplus/app/utils/ui_components/custom_progress_display.dart';
 import 'package:url_launcher/link.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class UnitevePage extends GetView<UniteveController> {
   const UnitevePage({super.key});
@@ -15,56 +16,38 @@ class UnitevePage extends GetView<UniteveController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('uniteve'.tr),
-        centerTitle: true,
-        foregroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(gradient: AppColors.appBarTopGradient()),
-        ),
-        actions: <Widget>[
-          PopupMenuTheme(
-            data: PopupMenuThemeData(
-              color: Colors.black.withOpacity(0.25),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadiusGeometry.circular(12),
-              ),
+      backgroundColor: AppColors.darkBlue(),
+      appBar: AppBars.build(
+        title: 'uniteve'.tr,
+        actions: [
+          Obx(
+            () => IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'atualizar'.tr,
+              onPressed: controller.isLoading.value
+                  ? null
+                  : controller.refreshVideos,
             ),
-            child: PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert),
-              onSelected: (value) {
-                if (value == 'historia') controller.historia();
-                if (value == 'contato') controller.contato();
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'historia',
-                  child: Text('historia'.tr, style: TextStyle(color: Colors.white),),
-                ),
-                PopupMenuItem(
-                  value: 'contato',
-                  child: Text('contato'.tr, style: TextStyle(color: Colors.white),),
-                ),
-              ],
-            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.more_vert_rounded),
+            tooltip: 'mais_opcoes'.tr,
+            onPressed: controller.showMoreOptions,
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        // <- torna a tela rolável
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: AppColors.darkBlueToBlackGradient(),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: AppColors.darkBlueToBlackGradient(),
+        ),
+        child: RefreshIndicator(
+          onRefresh: controller.refreshVideos,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(top: 8, bottom: 16),
             children: [
-              const SizedBox(height: 8),
-              // Logo menor alinhado no canto superior esquerdo da página
               Align(
                 alignment: Alignment.topLeft,
                 child: Padding(
@@ -76,31 +59,111 @@ class UnitevePage extends GetView<UniteveController> {
                 ),
               ),
               const SizedBox(height: 8),
-
-              // Lista reativa de playlists; rebuilda quando controller.playlists mudar
-              Obx(
-                () => Column(
-                  children: controller.playlists
-                      .map(
-                        (p) =>
-                            PlaylistCard(playlist: p, controller: controller),
-                      )
-                      .toList(),
-                ),
-              ),
-
+              Obx(() => _content()),
               const SizedBox(height: 16),
-              FooterWidget(),
+              const FooterWidget(),
             ],
           ),
         ),
       ),
     );
   }
+
+  Widget _content() {
+    final playlists = controller.playlists;
+    if (playlists.isNotEmpty) {
+      return Column(
+        children: [
+          for (final p in playlists)
+            PlaylistCard(playlist: p, controller: controller),
+        ],
+      );
+    }
+    if (controller.isLoading.value) {
+      return _Message(
+        icon: null,
+        title: 'utv_loading'.tr,
+        child: const Padding(
+          padding: EdgeInsets.only(top: 16),
+          child: CustomProgressDisplay(),
+        ),
+      );
+    }
+    if (controller.loadFailed.value) {
+      return _Message(
+        icon: Icons.error_outline_rounded,
+        title: 'utv_erro_carregar_titulo'.tr,
+        message: 'utv_erro_carregar_msg'.tr,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.mediumBlue(),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text('tentar_novamente'.tr),
+            onPressed: controller.refreshVideos,
+          ),
+        ),
+      );
+    }
+    return _Message(
+      icon: Icons.video_library_outlined,
+      title: 'utv_sem_videos'.tr,
+    );
+  }
+}
+
+/// Aviso centralizado (carregando, erro ou lista vazia).
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.title,
+    this.message,
+    this.child,
+  });
+
+  final IconData? icon;
+  final String title;
+  final String? message;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+      child: Column(
+        children: [
+          if (icon != null)
+            Icon(icon, size: 64, color: AppColors.lightBlue()),
+          if (icon != null) const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 15),
+            ),
+          ],
+          ?child,
+        ],
+      ),
+    );
+  }
 }
 
 class PlaylistCard extends StatelessWidget {
-  final Playlist playlist;
+  final UnitevePlaylist playlist;
   final UniteveController controller;
 
   const PlaylistCard({
@@ -111,143 +174,90 @@ class PlaylistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasDescription =
-        playlist.description != null && playlist.description != "";
-    return Column(
-      children: [
-        Card(
-          shape: const ContinuousRectangleBorder(),
-          color: Colors.transparent,
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          child: Column(
+    final bool hasDescription = playlist.description.trim().isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Row(
             children: [
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SizedBox(width: 32),
-                  Expanded(
-                    child: Text(
-                      playlist.name ?? 'utv_loading'.tr,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+              const SizedBox(width: 32),
+              Expanded(
+                child: Text(
+                  playlist.title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
                   ),
-                  IconButton(
-                    onPressed: hasDescription
-                        ? () => PlaylistInfoDialog.show(controller, playlist)
-                        : null,
-                    icon: Icon(
-                      Icons.info_outline,
-                      color: hasDescription ? Colors.white : Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              CarouselSlider(
-                options: CarouselOptions(
-                  enlargeCenterPage: true,
-                  autoPlay: false,
-                  clipBehavior: Clip.antiAlias,
                 ),
-                items: playlist.hasFinishLoading
-                    ? playlist.videos!
-                          .map(
-                            (el) =>
-                                VideoCard(video: el, playlistID: playlist.id),
-                          )
-                          .toList()
-                    : [const Center(child: CustomProgressDisplay())],
               ),
-              const SizedBox(height: 20),
+              IconButton(
+                onPressed: hasDescription
+                    ? () => controller.showDescription(playlist)
+                    : null,
+                icon: Icon(
+                  Icons.info_outline,
+                  color: hasDescription ? Colors.white : Colors.grey,
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-      ],
+          const SizedBox(height: 10),
+          CarouselSlider(
+            options: CarouselOptions(
+              enlargeCenterPage: true,
+              autoPlay: false,
+              enableInfiniteScroll: playlist.videos.length > 1,
+              clipBehavior: Clip.antiAlias,
+            ),
+            items: [
+              for (final video in playlist.videos)
+                VideoCard(
+                  video: video,
+                  onTap: () => controller.openVideo(video, playlist),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
 class VideoCard extends StatelessWidget {
-  final youtube.PlaylistItem video;
-  final String playlistID;
+  final UniteveVideo video;
+  final VoidCallback onTap;
 
-  const VideoCard({super.key, required this.video, required this.playlistID});
+  const VideoCard({super.key, required this.video, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    youtube.Thumbnail? a =
-        (video.snippet!.thumbnails!.standard ??
-        video.snippet!.thumbnails!.high ??
-        video.snippet!.thumbnails!.default_);
-    String url = "";
-    if (a != null) {
-      url = a.url!;
-    } else {
-      return const SizedBox.shrink();
-    }
-
     return Card(
       color: AppColors.darkBlue(),
-      child: GestureDetector(
-        child: Container(
-          decoration: BoxDecoration(
-            image: DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
-          ),
-          child: Center(
-            child: Icon(
-              Icons.play_arrow_rounded,
-              color: Colors.grey[200],
-              size: 64,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              video.thumbnailUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
-          ),
-        ),
-        onTap: () async {
-          //print("\n\nID DO VÍDEO: ${video.snippet?.resourceId?.videoId}\n\n");
-          Uri uri = Uri.https("www.youtube.com", "/watch", {
-            "v": "${video.snippet?.resourceId?.videoId}",
-            "list": playlistID,
-          });
-          launchUrl(uri, mode: LaunchMode.externalApplication);
-        },
-      ),
-    );
-  }
-}
-
-class PlaylistInfoDialog extends StatelessWidget {
-  final Playlist playlist;
-  const PlaylistInfoDialog({super.key, required this.playlist});
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      shape: const ContinuousRectangleBorder(),
-      backgroundColor: AppColors.darkBlue(),
-      title: Center(
-        child: Text(
-          playlist.name ?? '',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+            Center(
+              child: Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.grey[200],
+                size: 64,
+              ),
+            ),
+          ],
         ),
       ),
-      content: Text(
-        playlist.description ?? '',
-        style: const TextStyle(color: Colors.white, fontSize: 18),
-      ),
     );
-  }
-
-  static void show(UniteveController controller, Playlist playlist) {
-    Get.dialog(PlaylistInfoDialog(playlist: playlist));
   }
 }
 

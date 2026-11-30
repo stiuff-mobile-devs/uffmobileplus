@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
-import 'package:googleapis/youtube/v3.dart' as youtube;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uffmobileplus/app/data/services/app_availability_service.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
@@ -19,7 +18,9 @@ import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/model
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/repository/study_plan_repository.dart';
 import 'package:uffmobileplus/app/modules/external_modules/transcript/data/models/transcript_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/transcript/data/repository/transcript_repository.dart';
-import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/services/youtube_services.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/models/uniteve_playlist.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/models/uniteve_video.dart';
+import 'package:uffmobileplus/app/modules/external_modules/uniteve/data/repository/uniteve_repository.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/controller/external_modules_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/controller/login_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/repository/user_data_repository.dart';
@@ -222,46 +223,40 @@ class HomePageController extends GetxController {
 
   static const int _newsLimit = 6;
 
-  /// Vídeos mais recentes das playlists do canal da UniTV (mesma fonte do
-  /// módulo Unitevê), sem repetidos e sem privados.
+  final UniteveRepository _uniteveRepository = UniteveRepository();
+
+  /// Vídeos mais recentes das playlists do canal da UniTV (mesma fonte e
+  /// mesmo cache do módulo Unitevê), sem repetidos. O YouTube só é
+  /// consultado quando o salvo passou de 6 h; se falhar, vale o salvo.
   Future<void> _loadNews() async {
     isLoadingNews.value = true;
     try {
-      final playlistIds = await YoutubeService.instance
-          .getChannelSectionPlaylists()
-          .timeout(const Duration(seconds: 10));
+      // Mostra na hora o que está salvo; a busca abaixo só troca se vier algo.
+      final cached = await _uniteveRepository.readCached();
+      if (!cached.isEmpty) {
+        news.assignAll(_newsFrom(cached.playlists));
+        isLoadingNews.value = false;
+      }
 
-      final perPlaylist = await Future.wait(
-        playlistIds.map((id) async {
-          try {
-            final items = await YoutubeService.instance
-                .getPlaylistItems(playlistId: id)
-                .timeout(const Duration(seconds: 10));
-            return (items ?? const []).map((i) => HomeNewsItem.from(i, id));
-          } catch (e, s) {
-            CrashReporter.recordError(e, s, reason: 'carregar playlist da unitv na home');
-            debugPrint('Erro ao carregar playlist $id da UniTV: $e');
-            return const <HomeNewsItem?>[];
-          }
-        }),
-      );
-
-      final seen = <String>{};
-      final all = perPlaylist
-          .expand((items) => items)
-          .whereType<HomeNewsItem>()
-          .where((item) => seen.add(item.videoId))
-          .toList()
-        ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
-
-      news.assignAll(all.take(_newsLimit));
-    } catch (e, s) {
-      CrashReporter.recordError(e, s, reason: 'carregar notícias da home');
+      final catalog = await _uniteveRepository.load();
+      news.assignAll(_newsFrom(catalog.playlists));
+    } catch (e) {
+      // O repositório já relatou o erro; não havia nada salvo.
       debugPrint('Erro ao carregar notícias da UniTV: $e');
       news.clear();
     } finally {
       isLoadingNews.value = false;
     }
+  }
+
+  List<HomeNewsItem> _newsFrom(List<UnitevePlaylist> playlists) {
+    final seen = <String>{};
+    final all = [
+      for (final p in playlists)
+        for (final v in p.videos) HomeNewsItem.from(v, p.id),
+    ].where((item) => seen.add(item.videoId)).toList()
+      ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+    return all.take(_newsLimit).toList();
   }
 
   /// Abre o vídeo no app do YouTube, como o módulo Unitevê.
@@ -764,25 +759,14 @@ class HomeNewsItem {
     required this.publishedAt,
   });
 
-  /// Converte um item de playlist; `null` se for privado ou sem capa/vídeo.
-  static HomeNewsItem? from(youtube.PlaylistItem item, String playlistId) {
-    final snippet = item.snippet;
-    if (snippet == null || item.status?.privacyStatus == 'private') return null;
-
-    final thumbs = snippet.thumbnails;
-    final thumb =
-        thumbs?.standard ?? thumbs?.high ?? thumbs?.medium ?? thumbs?.default_;
-    final videoId = snippet.resourceId?.videoId;
-    final url = thumb?.url;
-    if (videoId == null || url == null) return null;
-
+  /// Converte um vídeo da UniTV (já sem privados e com capa).
+  factory HomeNewsItem.from(UniteveVideo video, String playlistId) {
     return HomeNewsItem(
-      title: snippet.title ?? '',
-      thumbnailUrl: url,
-      videoId: videoId,
+      title: video.title,
+      thumbnailUrl: video.thumbnailUrl,
+      videoId: video.videoId,
       playlistId: playlistId,
-      publishedAt:
-          snippet.publishedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      publishedAt: video.publishedAt,
     );
   }
 }
