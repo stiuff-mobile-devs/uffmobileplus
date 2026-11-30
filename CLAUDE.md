@@ -93,6 +93,20 @@ São os módulos mais usados do app. **Antes de alterar qualquer regra de negóc
 - **Termos da catraca** (textos ao operador): a refeição é **Debitada** (validada no SCTM, verde), **Pendente** (salva no aparelho por fora do SCTM, laranja) ou **Registrada** (enviada ao Firebase, azul). O selo do topo é **SCTM ativo** / **Contingência**. Não use "offline" para a refeição.
 - Todas as telas da catraca usam `catracaAppBar(title:, onRefresh:)` (`catraca/utils/catraca_app_bar.dart`): `AppBars` + botão de atualizar + "?" que abre a tela de informações (`Routes.CATRACA_INFO`). O estado online/offline aparece no `CatracaStatusBadge`, no corpo da tela.
 
+### Login IdUFF (`internal_modules/login/modules/iduff`)
+Relatório completo em `relatorio_login_iduff.md`; testes em `test/login/auth_iduff_service_test.dart`.
+- `authorize()` devolve `AuthResult` com o motivo (`IduffLoginFailure`) e `clearSession`; o texto traduzido fica no controller. **Códigos mostrados ao usuário (mantenha o significado, o suporte usa):** 001 página do IdUFF não abriu, 002 troca do código falhou, 003 inesperado, 004 `userinfo`/perfil, 005 tempo esgotado. Cancelar não mostra aviso; sem internet mostra aviso sem código.
+- A sessão salva só é apagada numa falha quando o *refresh token* foi recusado (sessão morta); falha passageira mantém a sessão.
+- Logout ("Desconectar IdUFF" e "Sair"): `BondActions.endIduffServerSession()` com `await` **antes** de apagar os dados locais (lê o token; o POST ao Keycloak segue em segundo plano).
+- Nunca imprima a resposta do `userinfo` nem tokens (`debugPrint` também sai em release).
+
+**Tarefas futuras (não fazer sem pedido explícito):**
+- `getAccessToken()` renova o token e busca o `userinfo` a **cada** chamada, sem limite de tempo; sem internet devolve o token salvo, que pode estar vencido (o plugin usa `token_failed` também para falta de rede). Corrigir = usar o token salvo enquanto vale e renovar só perto de vencer. ⚠️ **Afeta catraca (cada QR lido) e pagamento/recarga/extrato do Restaurante**: só com aprovação explícita e teste no RU (SCTM ativo e Contingência).
+- Detectar sessão expirada por `platformErrorDetails.error == 'invalid_grant'`, não pela frase nem pelo `token_failed` (hoje só o login manual separa a falta de rede, via `networkThrows`).
+- Homologação do Keycloak está morta (o `if` escolhe produção nos dois ramos): escolher por `--dart-define`.
+- iOS envia ao CDC o token APNs (Android envia FCM): confirmar com quem cuida do CDC antes de trocar.
+- `AuthIduffBindings` usa `Get.put(permanent: true)`; trocar por `lazyPut` só sem mudar a ordem de inicialização do splash. HTTP do `userinfo` ainda está no Service (sem Provider).
+
 ### Routing
 `lib/app/routes/app_pages.dart` defines `AppPages.pages`, a `GetPage` list pairing each route with its page widget and binding(s). `lib/app/routes/app_routes.dart` defines route name constants (`abstract class Routes`). Standard GetX navigation (`Get.toNamed`, etc.) throughout.
 

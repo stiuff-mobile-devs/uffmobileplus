@@ -4,6 +4,7 @@ import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 import 'package:uffmobileplus/app/data/services/notification_inbox_service.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/controller/login_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/google/controller/auth_google_controller.dart';
+import 'package:uffmobileplus/app/modules/internal_modules/login/modules/iduff/services/auth_iduff_service.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/models/user_data.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/repository/user_data_repository.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/repository/user_umm_repository.dart';
@@ -59,7 +60,17 @@ class BondActions {
     if (ok) await logoutIduff();
   }
 
+  /// Encerra a sessão IdUFF no servidor (em segundo plano). Chame com
+  /// `await` antes de apagar os dados locais, que guardam o token.
+  static Future<void> endIduffServerSession() {
+    final auth = Get.isRegistered<AuthIduffService>()
+        ? Get.find<AuthIduffService>()
+        : AuthIduffService();
+    return auth.endServerSession();
+  }
+
   static Future<void> logoutIduff() async {
+    await endIduffServerSession();
     // Apaga também matrícula/nome/curso/perfil: assim o próximo login IdUFF
     // consulta a UMM de novo em vez de reaproveitar os dados da conta anterior.
     await UserDataRepository().clearIduffProfileData();

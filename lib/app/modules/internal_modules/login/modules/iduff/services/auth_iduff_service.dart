@@ -1,14 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter/material.dart';
 import 'package:flutter_appauth/flutter_appauth.dart';
 import 'package:uffmobileplus/app/config/secrets.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/iduff/utils/auth_client.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/models/user_data.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/data/repository/user_data_repository.dart';
-import 'package:uffmobileplus/app/utils/errors_mensages.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
 enum KeycloakEnvironment { homologacao, production }
@@ -28,10 +29,19 @@ class OAuth2Info {
 }
 
 class AuthIduffService {
-  final FlutterAppAuth appAuth = FlutterAppAuth();
+  final FlutterAppAuth appAuth;
 
-  final UserDataRepository _userDataRepository = UserDataRepository();
+  final UserDataRepository _userDataRepository;
 
+  /// Cliente HTTP "cru", usado pelo [client] autenticado e pelo logout.
+  final http.Client _httpClient;
+
+  /// Limite da troca do código de autorização por tokens.
+  final Duration _tokenTimeout;
+
+  /// Cliente com `Authorization: Bearer <token>` usado nas APIs da UFF (ex.:
+  /// SACI). É um só: a cada token novo só o cabeçalho muda, assim nenhum
+  /// cliente fica aberto à toa e nenhuma requisição em andamento é cortada.
   AuthenticatedClient? client;
 
   late KeycloakEnvironment keycloakEnv;
@@ -58,7 +68,16 @@ class AuthIduffService {
     ),
   };
 
-  AuthIduffService() {
+  /// Os parâmetros opcionais existem para os testes; no app ficam os reais.
+  AuthIduffService({
+    FlutterAppAuth? appAuth,
+    UserDataRepository? userDataRepository,
+    http.Client? httpClient,
+    Duration tokenTimeout = const Duration(seconds: 30),
+  }) : appAuth = appAuth ?? const FlutterAppAuth(),
+       _userDataRepository = userDataRepository ?? UserDataRepository(),
+       _httpClient = httpClient ?? http.Client(),
+       _tokenTimeout = tokenTimeout {
     if (kReleaseMode) {
       keycloakEnv = KeycloakEnvironment.production;
     } else {
@@ -66,14 +85,15 @@ class AuthIduffService {
     }
   }
 
-  Future<AuthResult> authenticate(BuildContext? context) async {
-    AuthResult authResult = await authorize();
-    return authResult;
-  }
+  Future<AuthResult> authenticate() => authorize();
 
   Future<AuthResult> authorize() async {
     TokenResponse? tokenResponse;
     AuthorizationResponse? authorizationResponse;
+    // A sessão salva só é apagada numa falha quando ela já estava morta
+    // (refresh token recusado como expirado). Rede, tempo esgotado ou erro
+    // no perfil mantêm a sessão para tentar de novo.
+    bool sessionExpired = false;
     debugPrint("calling authorize");
 
     try {
@@ -82,7 +102,11 @@ class AuthIduffService {
       //Troca o refresh token por um novo access token quando o atual expira, sem precisar fazer login completo novamente.
 
       if (refreshToken != null) {
-        tokenResponse = await _getNewAccessToken(refreshToken);
+        tokenResponse = await _getNewAccessToken(
+          refreshToken,
+          networkThrows: true,
+        );
+        sessionExpired = tokenResponse == null;
       }
 
       //Se nao tiver refresh token, ou se o refresh token ja tiver expirado, faz o login de novo
@@ -91,66 +115,97 @@ class AuthIduffService {
 
         authorizationResponse = await _getAuthorization();
 
-        if (authorizationResponse == null) {
-          return AuthResult(false, ErrorMessage.erro001);
-        }
-
         bool accessTokenTimeOut = false;
 
         tokenResponse = await _getAccessToken(authorizationResponse).timeout(
-          Duration(seconds: 30),
+          _tokenTimeout,
           onTimeout: () {
             accessTokenTimeOut = true;
             return null;
           },
         );
         if (tokenResponse == null) {
-          if (accessTokenTimeOut) {
-            return AuthResult(
-              false,
-              "Tempo de autenticação esgotado. Tente novamente mais tarde. Se o problema persistir, entre em contato com o suporte:",
-            );
-          }
-          return AuthResult(false, ErrorMessage.erro002);
+          return AuthResult.failed(
+            accessTokenTimeOut
+                ? IduffLoginFailure.timeout
+                : IduffLoginFailure.tokenFailed,
+            clearSession: sessionExpired,
+          );
         }
 
         debugPrint("Passou pelo novo acesso");
       }
+    } on FlutterAppAuthUserCancelledException catch (_) {
+      // Usuário fechou a página do IdUFF: uso normal, sem relato.
+      return AuthResult.failed(
+        IduffLoginFailure.cancelled,
+        clearSession: sessionExpired,
+      );
+    } on _AuthorizationOpenFailed catch (e) {
+      CrashReporter.recordError(
+        e.error,
+        e.stack,
+        reason: 'abrir tela de login iduff',
+      );
+      return AuthResult.failed(
+        IduffLoginFailure.openFailed,
+        clearSession: sessionExpired,
+      );
     } catch (e, s) {
+      if (isNetworkError(e)) {
+        debugPrint("Login IdUFF sem internet: $e");
+        return AuthResult.failed(
+          IduffLoginFailure.network,
+          clearSession: sessionExpired,
+        );
+      }
       CrashReporter.recordError(e, s, reason: 'autorizar login iduff');
       debugPrint("error on authorize: $e");
-      return AuthResult(false, ErrorMessage.erro003);
+      return AuthResult.failed(
+        IduffLoginFailure.unexpected,
+        clearSession: sessionExpired,
+      );
     }
 
-    // Essas linhas configuram o sistema para que todas as futuras chamadas às APIs da UFF sejam automaticamente autenticadas
-    client = AuthenticatedClient({
-      "Authorization": "Bearer ${tokenResponse.accessToken}",
-    });
+    _setBearer(tokenResponse.accessToken);
 
     return _setInfo(tokenResponse, authorizationResponse);
   }
 
+  /// Atualiza o token do [client] (cria o cliente na primeira vez).
+  void _setBearer(String? accessToken) {
+    final current = client;
+    if (current == null) {
+      client = AuthenticatedClient(
+        {"Authorization": "Bearer $accessToken"},
+        inner: _httpClient,
+      );
+    } else {
+      current.headers["Authorization"] = "Bearer $accessToken";
+    }
+  }
+
   //Esta função é responsável por iniciar o processo de autenticação OAuth2 com o servidor Keycloak da UFF
-  //Abre a tela de login e retorna a resposta de autorização
-  Future<AuthorizationResponse?> _getAuthorization() async {
-    AuthorizationResponse? authorizationResponse;
+  //Abre a tela de login e retorna a resposta de autorização.
+  // Cancelamento e falta de rede sobem para o authorize() classificar; o
+  // resto vira _AuthorizationOpenFailed (código 001).
+  Future<AuthorizationResponse> _getAuthorization() async {
     try {
-      authorizationResponse = await appAuth.authorize(
+      return await appAuth.authorize(
         AuthorizationRequest(
           keycloakInfo[keycloakEnv]!.appId,
           Secrets.redirectUri,
-          additionalParameters: {"grant_type": "authorization_code"},
           promptValues: ['login'],
           serviceConfiguration: keycloakInfo[keycloakEnv]!.authServiceConfig,
           scopes: Secrets.authScopes,
         ),
       );
-
-      return authorizationResponse;
+    } on FlutterAppAuthUserCancelledException {
+      rethrow;
     } catch (e, s) {
-      CrashReporter.recordError(e, s, reason: 'abrir tela de login iduff');
+      if (isNetworkError(e)) rethrow;
       debugPrint("Erro no getAuthorization: $e");
-      return null;
+      throw _AuthorizationOpenFailed(e, s);
     }
   }
 
@@ -174,6 +229,7 @@ class AuthIduffService {
 
       return tokenResponse;
     } catch (e, s) {
+      if (isNetworkError(e)) rethrow;
       CrashReporter.recordError(e, s, reason: 'trocar código por token iduff');
       debugPrint("Erro no getAccess: $e");
       return null;
@@ -193,9 +249,7 @@ class AuthIduffService {
     if (tokenResponse == null) return false;
 
     // Essas linhas configuram o sistema para que todas as futuras chamadas às APIs da UFF sejam automaticamente autenticadas
-    client = AuthenticatedClient({
-      "Authorization": "Bearer ${tokenResponse.accessToken}",
-    });
+    _setBearer(tokenResponse.accessToken);
 
     AuthResult authResult = await _setInfo(tokenResponse, null);
     return authResult.success;
@@ -210,14 +264,19 @@ class AuthIduffService {
         tokenResponse.accessToken,
       );
 
-      String iduff = userInfo["preferred_username"];
+      final iduff = userInfo["preferred_username"]?.toString() ?? '';
+      if (iduff.isEmpty) {
+        throw const FormatException('userinfo sem preferred_username');
+      }
 
       // Criar AuthIduffModel
       AuthIduffModel authInfo = AuthIduffModel(
         accessToken: tokenResponse.accessToken,
         refreshToken: tokenResponse.refreshToken,
-        accessTokenExpiration:
-            tokenResponse.accessTokenExpirationDateTime!.millisecondsSinceEpoch,
+        // Sem a data no retorno do servidor, salva sem ela (nada lê o campo).
+        accessTokenExpiration: tokenResponse
+            .accessTokenExpirationDateTime
+            ?.millisecondsSinceEpoch,
         codeVerifier: authorizationResponse?.codeVerifier,
         authorizationCode: authorizationResponse?.authorizationCode,
         isLogged: true,
@@ -238,11 +297,15 @@ class AuthIduffService {
 
       await _userDataRepository.saveUserIduffModel(userAuth);
 
-      return AuthResult(true, "success");
+      return const AuthResult.ok();
     } catch (e, s) {
+      if (isNetworkError(e)) {
+        debugPrint("Dados do login IdUFF sem internet: $e");
+        return AuthResult.failed(IduffLoginFailure.network);
+      }
       CrashReporter.recordError(e, s, reason: 'salvar dados do login iduff');
       debugPrint("Erro em Authorize: $e");
-      return AuthResult(false, ErrorMessage.erro004);
+      return AuthResult.failed(IduffLoginFailure.profile);
     }
   }
 
@@ -251,8 +314,16 @@ class AuthIduffService {
     return "${Secrets.userPhotoBaseUrl}/$iduff";
   }
 
-  // Esta função tenta renovar o token de acesso usando o token de atualização armazenado
-  Future<TokenResponse?> _getNewAccessToken(String refreshToken) async {
+  // Esta função tenta renovar o token de acesso usando o token de atualização armazenado.
+  // O plugin usa o código "token_failed" para qualquer falha de token,
+  // inclusive falta de internet, e aqui isso vira null ("expirado"). Com
+  // [networkThrows] (só no login manual), a falta de internet sobe como erro
+  // para não ser confundida com sessão expirada e apagar a sessão salva.
+  // getAccessToken()/tryLogin() continuam com o comportamento antigo.
+  Future<TokenResponse?> _getNewAccessToken(
+    String refreshToken, {
+    bool networkThrows = false,
+  }) async {
     TokenResponse? tokenResponse;
     try {
       tokenResponse = await appAuth.token(
@@ -268,6 +339,7 @@ class AuthIduffService {
         ),
       );
     } on PlatformException catch (e) {
+      if (networkThrows && isNetworkError(e)) rethrow;
       if (e.message ==
               "Failed to get token: [error: invalid_grant, description: Refresh token expired]" ||
           e.code == "token_failed") {
@@ -280,7 +352,7 @@ class AuthIduffService {
   }
 
   Future<Map<String, dynamic>> getUserInfo(token) async {
-    client = AuthenticatedClient({"Authorization": "Bearer $token"});
+    _setBearer(token);
     String baseUrl = Secrets.homologacaoBaseUrl;
 
     if (keycloakEnv == KeycloakEnvironment.production) {
@@ -292,14 +364,14 @@ class AuthIduffService {
       http.Response response = await client!.get(uri);
 
       if (response.statusCode == 200) {
-        debugPrint("user info:");
-        debugPrint(response.body);
         return json.decode(response.body);
       } else {
         throw Exception('Failed to get UserInfo');
       }
     } catch (e) {
       debugPrint("Erro ao buscar user info: $e");
+      // Mantém o tipo do erro de rede para quem chamou não relatar como bug.
+      if (isNetworkError(e)) rethrow;
       throw Exception('Failed to get UserInfo');
     }
   }
@@ -330,10 +402,131 @@ class AuthIduffService {
     // Busca o access token salvo no UserIduffController
     return await _userDataRepository.getAccessToken();
   }
+
+  /// Encerra a sessão no servidor do IdUFF (Keycloak), invalidando o refresh
+  /// token salvo. Chame com `await` **antes** de apagar os dados locais: a
+  /// espera é só a leitura do token no aparelho; o envio ao servidor segue
+  /// em segundo plano. Nunca lança.
+  Future<void> endServerSession() async {
+    String? refreshToken;
+    try {
+      refreshToken = await _userDataRepository.getRefreshToken();
+    } catch (e, s) {
+      CrashReporter.recordError(
+        e,
+        s,
+        reason: 'ler token para encerrar sessão iduff',
+      );
+      return;
+    }
+    unawaited(revokeRefreshToken(refreshToken));
+  }
+
+  /// Pede ao Keycloak para encerrar a sessão do [refreshToken]. Nunca lança:
+  /// sem internet ou com o servidor fora, só registra no log.
+  Future<void> revokeRefreshToken(String? refreshToken) async {
+    try {
+      final logoutUrl =
+          keycloakInfo[keycloakEnv]!.authServiceConfig.endSessionEndpoint;
+      if (refreshToken == null || refreshToken.isEmpty || logoutUrl == null) {
+        return;
+      }
+      final response = await _httpClient
+          .post(
+            Uri.parse(logoutUrl),
+            body: {
+              'client_id': keycloakInfo[keycloakEnv]!.appId,
+              'refresh_token': refreshToken,
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+      // 400 costuma ser sessão que já tinha expirado: nada a encerrar.
+      if (response.statusCode >= 300 && response.statusCode != 400) {
+        throw HttpException(
+          'Logout iduff respondeu ${response.statusCode}',
+        );
+      }
+    } catch (e, s) {
+      if (isNetworkError(e)) {
+        debugPrint("Logout IdUFF no servidor sem internet: $e");
+        return;
+      }
+      CrashReporter.recordError(
+        e,
+        s,
+        reason: 'encerrar sessão iduff no servidor',
+      );
+      debugPrint("Erro ao encerrar sessão IdUFF no servidor: $e");
+    }
+  }
+}
+
+/// Falha de rede (sem internet, servidor inalcançável ou lento), inclusive as
+/// que o `flutter_appauth` devolve como `FlutterAppAuthPlatformException`.
+@visibleForTesting
+bool isNetworkError(Object e) {
+  if (e is SocketException ||
+      e is TimeoutException ||
+      e is HandshakeException ||
+      e is http.ClientException) {
+    return true;
+  }
+  if (e is FlutterAppAuthPlatformException) {
+    final d = e.platformErrorDetails;
+    // Android: AuthorizationException.GeneralErrors.NETWORK_ERROR (tipo 0,
+    // código 3). iOS: OIDErrorCodeNetworkError (-5) no domínio geral, que o
+    // plugin manda no campo `type`.
+    if (d.type == '0' && d.code == '3') return true;
+    if (d.type == 'org.openid.appauth.general' && d.code == '-5') return true;
+  }
+  return false;
+}
+
+/// Falha ao abrir a página de login do IdUFF (não é cancelamento nem rede).
+class _AuthorizationOpenFailed implements Exception {
+  final Object error;
+  final StackTrace stack;
+  _AuthorizationOpenFailed(this.error, this.stack);
+}
+
+/// Por que o login IdUFF não concluiu. O código (quando há) aparece para o
+/// usuário e ajuda o suporte; mantenha o significado de cada número.
+enum IduffLoginFailure {
+  /// Usuário fechou a página do IdUFF.
+  cancelled(null),
+
+  /// Sem internet ou IdUFF inalcançável.
+  network(null),
+
+  /// A página de login do IdUFF não abriu.
+  openFailed('001'),
+
+  /// O IdUFF não trocou o código de autorização pelos tokens.
+  tokenFailed('002'),
+
+  /// Erro não previsto.
+  unexpected('003'),
+
+  /// Os dados do perfil (userinfo) não vieram ou não foram salvos.
+  profile('004'),
+
+  /// O IdUFF demorou demais na troca do código pelos tokens.
+  timeout('005');
+
+  const IduffLoginFailure(this.code);
+
+  final String? code;
 }
 
 class AuthResult {
   final bool success;
-  final String message;
-  const AuthResult(this.success, this.message);
+  final IduffLoginFailure? failure;
+
+  /// A sessão salva já estava morta: apagar os dados do IdUFF na falha.
+  final bool clearSession;
+
+  const AuthResult.ok() : success = true, failure = null, clearSession = false;
+
+  const AuthResult.failed(this.failure, {this.clearSession = false})
+    : success = false;
 }

@@ -26,7 +26,8 @@ class AuthIduffController extends GetxController {
   @override
   void onInit() {
     _authIduffService = Get.find<AuthIduffService>();
-    isLogin = Get.arguments as bool? ?? false;
+    // Só `true` inicia o login (argumento de outro tipo não quebra a tela).
+    isLogin = Get.arguments == true;
     if (isLogin) {
       _login();
     }
@@ -37,35 +38,98 @@ class AuthIduffController extends GetxController {
     Get.offAndToNamed(Routes.LOGIN);
   }
 
-  Future<void> loginFailed(String message) async {
+  /// Título e mensagem de cada falha (título = o que aconteceu, mensagem =
+  /// o que fazer).
+  static (String, String) _failureTexts(IduffLoginFailure failure) {
+    switch (failure) {
+      case IduffLoginFailure.network:
+        return (
+          'login_iduff_sem_internet_titulo'.tr,
+          'msg_verifique_internet'.tr,
+        );
+      case IduffLoginFailure.openFailed:
+        return (
+          'login_iduff_erro_abrir_titulo'.tr,
+          'login_iduff_erro_abrir_msg'.tr,
+        );
+      case IduffLoginFailure.tokenFailed:
+        return (
+          'login_iduff_erro_concluir_titulo'.tr,
+          'login_iduff_tente_entrar_de_novo'.tr,
+        );
+      case IduffLoginFailure.profile:
+        return (
+          'login_iduff_erro_perfil_titulo'.tr,
+          'login_iduff_tente_entrar_de_novo'.tr,
+        );
+      case IduffLoginFailure.timeout:
+        return (
+          'login_iduff_erro_tempo_titulo'.tr,
+          'login_iduff_erro_tempo_msg'.tr,
+        );
+      case IduffLoginFailure.cancelled:
+      case IduffLoginFailure.unexpected:
+        return (
+          'login_iduff_erro_inesperado_titulo'.tr,
+          'tente_novamente_mais_tarde'.tr,
+        );
+    }
+  }
+
+  Future<void> loginFailed(
+    IduffLoginFailure failure, {
+    bool clearSession = false,
+  }) async {
     isLoading.value = false;
 
-    await AppPopups.alert(
-      title: 'erro_login_titulo'.tr,
-      type: PopupType.error,
-      dismissible: false,
-      confirmText: 'ok'.tr,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'suporte_iduff_copiar_email'.tr,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          const _CopyEmailChip(email: _supportEmail),
-        ],
-      ),
-    );
+    // Fechar a página do IdUFF é uso normal: volta ao login sem aviso.
+    if (failure != IduffLoginFailure.cancelled) {
+      final (title, message) = _failureTexts(failure);
+      final code = failure.code;
+      // Sem internet não é problema do app: não mostra código nem suporte.
+      final showSupport = failure != IduffLoginFailure.network;
 
-    await _userDataRepository.deleteUserIduffModel();
+      await AppPopups.alert(
+        title: title,
+        type: PopupType.error,
+        dismissible: false,
+        confirmText: 'ok'.tr,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4),
+            ),
+            if (code != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'login_iduff_codigo_erro'.trParams({'codigo': code}),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ],
+            if (showSupport) ...[
+              const SizedBox(height: 16),
+              Text(
+                'suporte_iduff_copiar_email'.tr,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 8),
+              const _CopyEmailChip(email: _supportEmail),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // Só apaga a sessão salva quando ela já estava morta; numa falha
+    // passageira (rede, tempo, perfil) o usuário tenta de novo sem senha.
+    if (clearSession) {
+      await _userDataRepository.deleteUserIduffModel();
+    }
     Get.offAllNamed(Routes.LOGIN);
   }
 
@@ -92,17 +156,20 @@ class AuthIduffController extends GetxController {
   Future<void> _login() async {
     isLoading.value = true;
     try {
-      AuthResult result = await _authIduffService.authenticate(Get.context);
+      AuthResult result = await _authIduffService.authenticate();
 
       if (result.success) {
         await loginSuccessful();
       } else {
-        await loginFailed(result.message);
+        await loginFailed(
+          result.failure ?? IduffLoginFailure.unexpected,
+          clearSession: result.clearSession,
+        );
       }
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'login iduff');
       debugPrint('Erro no login IdUFF: $e');
-      await loginFailed('erro_desconhecido_login_msg'.tr);
+      await loginFailed(IduffLoginFailure.unexpected);
     }
   }
 

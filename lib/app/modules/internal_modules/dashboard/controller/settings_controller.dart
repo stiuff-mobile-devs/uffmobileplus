@@ -29,6 +29,7 @@ class SettingsController extends GetxController {
   }
 
   Future<void> logout() async {
+    await BondActions.endIduffServerSession();
     await _userDataRepository.deleteUserIduffModel();
     await _userDataRepository.clearUserData();
     CrashReporter.clearUser();
