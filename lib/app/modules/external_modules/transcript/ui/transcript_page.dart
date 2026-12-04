@@ -24,7 +24,15 @@ class TranscriptPage extends StatelessWidget {
           decoration: BoxDecoration(gradient: AppColors.appBarTopGradient()),
         ),
         actions: <Widget>[
-          IconButton(onPressed: () {}, icon: const Icon(Icons.question_mark)),
+          Obx(
+            () => IconButton(
+              onPressed: controller.isLoading.value
+                  ? null
+                  : () => controller.refreshTranscript(),
+              icon: const Icon(Icons.refresh),
+              tooltip: 'atualizar'.tr,
+            ),
+          ),
         ],
       ),
       body: Container(

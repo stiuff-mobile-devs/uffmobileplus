@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
@@ -14,9 +15,26 @@ class MealResource {
   final FirebaseFirestore _firestore = FirebaseFirestore.instanceFor(
     app: Firebase.app("cardapio")
   );
+  final fb.FirebaseAuth _cardapioAuth = fb.FirebaseAuth.instanceFor(
+    app: Firebase.app("cardapio"),
+  );
   late String? accessToken;
 
   MealResource();
+
+  String? _getLoggedGoogleEmail() {
+    final cardapioEmail = _cardapioAuth.currentUser?.email?.trim();
+    if (cardapioEmail != null && cardapioEmail.isNotEmpty) {
+      return cardapioEmail;
+    }
+
+    final serviceEmail = _menuService.getUserEmailGoogle()?.trim();
+    if (serviceEmail != null && serviceEmail.isNotEmpty) {
+      return serviceEmail;
+    }
+
+    return null;
+  }
 
   Future<List<MealModel>?> getMealsByCampus(String campus) async {
     accessToken = await _menuService.getAccessToken();
@@ -78,6 +96,7 @@ class MealResource {
 
   Future<void> _createMealOnFirestore(MealModel meal) async {
     try {
+      meal.createdBy = _getLoggedGoogleEmail();
       await _firestore.collection("meals").add(meal.toJson());
     } catch (e) {
       _logError('error on createMeal on Firebase', e);
@@ -122,6 +141,7 @@ class MealResource {
 
   _updateMealOnFirestore(MealModel meal) async {
     try {
+      meal.updatedBy = _getLoggedGoogleEmail();
       final docRef = _firestore.collection("meals").doc(meal.id);
       await docRef.update(meal.toJson());
     } catch (e) {

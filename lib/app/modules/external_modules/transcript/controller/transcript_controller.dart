@@ -28,23 +28,27 @@ class TranscriptController extends GetxController {
       ..sort((a, b) => (a.nome ?? '').compareTo(b.nome ?? ''));
   }
 
-  _fetchTranscript(bool isRefresh) async {
-    transcript = await _repository.getTranscript(isRefresh);
-    expandedSemesters
-      ..clear()
-      ..addEntries(
-        List<int>.from(getOrderedSemesters()).map((s) => MapEntry(s, false)),
-      );
-    isLoading.value = false;
+  Future<void> _fetchTranscript(bool isRefresh) async {
+    try {
+      transcript = await _repository.getTranscript(isRefresh);
+      expandedSemesters
+        ..clear()
+        ..addEntries(
+          List<int>.from(getOrderedSemesters()).map((s) => MapEntry(s, false)),
+        );
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   getTranscript() {
     return transcript?.transcript;
   }
 
-  refreshTranscript() {
+  Future<void> refreshTranscript() async {
+    if (isLoading.value) return;
     isLoading.value = true;
-    _fetchTranscript(true);
+    await _fetchTranscript(true);
   }
 
   /// Retorna uma lista de semestres ordenados.

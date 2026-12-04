@@ -23,8 +23,10 @@ class TranscriptProvider {
 
     if (transcript == null) {
       transcript = await _getTranscriptData();
-      if (transcript == null) return null;
-      box.put(matricula, transcript);
+      if (transcript == null) {
+        return isRefresh ? box.get(matricula) : null;
+      }
+      await box.put(matricula, transcript);
     }
     return transcript;
   }

@@ -14,6 +14,8 @@ class MealModel {
   String? dessert;
   String? observ;
   dynamic createdAt;
+  String? createdBy;
+  String? updatedBy;
   dynamic open;
   String? id;
 
@@ -31,6 +33,8 @@ class MealModel {
         this.dessert,
         this.observ,
         this.createdAt,
+        this.createdBy,
+        this.updatedBy,
         this.open,
         this.id});
 
@@ -50,6 +54,8 @@ class MealModel {
     observ = json["observ"];
     open = json["open"];
     createdAt = (json["created_at"] ?? DateTime.now());
+    createdBy = json["created_by"];
+    updatedBy = json["updated_by"];
   }
 
   Map<String, dynamic> toJson() {
@@ -67,7 +73,9 @@ class MealModel {
       "dessert": dessert,
       "observ": observ,
       "open": open,
-      "created_at": DateTime.now()
+      "created_at": DateTime.now(),
+      if (createdBy != null) "created_by": createdBy,
+      if (updatedBy != null) "updated_by": updatedBy,
     };
     return refeicao;
   }
@@ -87,7 +95,9 @@ class MealModel {
       "dessert": dessert,
       "observ": observ,
       "open": open,
-      "created_at": DateTime.now()
+      "created_at": DateTime.now(),
+      if (createdBy != null) "created_by": createdBy,
+      if (updatedBy != null) "updated_by": updatedBy,
     };
     return refeicao;
   }
