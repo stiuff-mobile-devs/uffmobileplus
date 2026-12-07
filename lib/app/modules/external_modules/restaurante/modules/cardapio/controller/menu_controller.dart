@@ -41,12 +41,17 @@ class MenuController extends GetxController {
   /// Abre o cardápio de um RU: mostra o que está no aparelho e só busca no
   /// servidor se a regra das janelas mandar (ver `RegraBuscaCardapio`).
   Future<void> abrir(Campus location) async {
-    // Parte síncrona (chamada no initState): só prepara o estado, sem
-    // notificar; os avisos vêm depois do primeiro quadro.
+    // Chamado no initState, ou seja, durante a construção da tela: aqui só
+    // campos comuns, sem mexer em nada reativo (Rx). Mexer em Rx agora avisa
+    // os Obx no meio da construção ("setState() called during build"), e o
+    // erro interrompia o abrir antes de carregar as refeições.
     selectedLocation = location;
+    carregando = true;
+    // O resto roda depois do quadro atual.
+    await Future<void>.delayed(Duration.zero);
     mealsPressedOnto.clear();
-    _meals.assignAll(cardapioService.refeicoesDoRu(_sigla));
-    carregando = _meals.isEmpty;
+    canDelete.value = false;
+    canEdit.value = false;
     await cardapioService.lerCacheLocal();
     _aplicarDocumento();
     carregando = _meals.isEmpty;
@@ -87,7 +92,12 @@ class MenuController extends GetxController {
   /// Refeições que ainda interessam: futuras e as de hoje até um pouco depois
   /// do início (3 h no almoço do Gragoatá, 2 h nas demais).
   List<MealModel> get refeicoesVisiveis => _meals
-      .where((m) => m.dataHoraOuNull != null && checkDate(m.dataHora, m.campus))
+      // Só do RU aberto: ao trocar de RU, a lista antiga não aparece nem por
+      // um quadro.
+      .where((m) =>
+          m.campus == _sigla &&
+          m.dataHoraOuNull != null &&
+          checkDate(m.dataHora, m.campus))
       .toList();
 
   bool checkDate(DateTime mealDate, String? campus, {DateTime? agora}) =>

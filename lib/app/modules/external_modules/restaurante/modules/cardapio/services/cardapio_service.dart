@@ -13,6 +13,7 @@ import '../data/models/sugestoes_cardapio.dart';
 import '../data/provider/cardapio_cache_provider.dart';
 import '../data/repository/restaurant_repository.dart';
 import '../utils/cardapio_janela.dart';
+import '../utils/cardapio_transicao.dart';
 
 /// Resultado de uma carga do cardápio.
 enum CardapioCarga {
@@ -94,6 +95,11 @@ class CardapioService extends GetxService {
         _janela = cache.janela;
         _buscadoEm = cache.buscadoEm;
         _legado = cache.legado;
+        // TRANSIÇÃO (sai com CardapioTransicao): o cache veio do documento
+        // novo, mas a chave manda ler da `meals`. Força uma busca agora.
+        if (CardapioTransicao.lerColecaoAntiga && !cache.legado) {
+          _janela = null;
+        }
       }
       _historico = await _repository.lerHistorico();
     } catch (e, s) {

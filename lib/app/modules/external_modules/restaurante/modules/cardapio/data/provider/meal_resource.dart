@@ -7,6 +7,7 @@ import 'package:uffmobileplus/app/data/services/external_modules_services.dart';
 import '../models/cardapio_documento.dart';
 import '../models/meal_model.dart';
 import '../models/sugestoes_cardapio.dart';
+import '../../utils/cardapio_transicao.dart';
 
 /// Acesso ao Firestore do cardápio (app `cardapio`, projeto cardapioru).
 ///
@@ -47,22 +48,29 @@ class MealResource {
   /// internet, lança e o app continua com o cache próprio, tentando de novo
   /// na próxima abertura).
   ///
-  /// Enquanto `cardapio/refeicoes` não existir, lê de `meals` só as
-  /// refeições de hoje em diante (`legado: true`). O campo `date` é texto
+  /// Lê de `meals` só as refeições de hoje em diante (`legado: true`) quando
+  /// [CardapioTransicao.lerColecaoAntiga] está ligada ou quando
+  /// `cardapio/refeicoes` ainda não existe. O campo `date` é texto
   /// (`2026-12-08 11:15:00.000`), então a comparação por texto funciona.
   Future<({CardapioDocumento documento, bool legado})> buscar() async {
     const servidor = GetOptions(source: Source.server);
-    final snapshot = await _documento.get(servidor);
-    if (snapshot.exists) {
-      return (
-        documento: CardapioDocumento.fromMap(snapshot.data()),
-        legado: false,
-      );
+    // TRANSIÇÃO: sai junto com a lógica antiga (ver CardapioTransicao).
+    if (!CardapioTransicao.lerColecaoAntiga) {
+      final snapshot = await _documento.get(servidor);
+      if (snapshot.exists) {
+        return (
+          documento: CardapioDocumento.fromMap(snapshot.data()),
+          legado: false,
+        );
+      }
     }
 
     final hoje = CardapioChave.dia(DateTime.now());
+    // `date` é texto: o limite '3' deixa de fora valores que não são datas
+    // (ex.: "null"), que pela ordem de texto viriam depois de "2026-...".
     final query = await _meals
         .where('date', isGreaterThanOrEqualTo: hoje)
+        .where('date', isLessThan: '3')
         .get(servidor);
     final meals =
         query.docs.map((doc) => MealModel.fromJson(doc.data(), doc.id)).toList();

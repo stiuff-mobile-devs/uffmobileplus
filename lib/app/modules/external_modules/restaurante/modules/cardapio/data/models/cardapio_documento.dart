@@ -71,7 +71,11 @@ class CardapioDocumento {
   /// turno, fica a criada por último.
   factory CardapioDocumento.fromMeals(List<MealModel> meals) {
     final doc = CardapioDocumento.vazio();
-    final ordenadas = meals.where((m) => m.estaAberta && m.campus != null).toList()
+    // Data inválida (ex.: "null") é ignorada: antes derrubava a busca inteira.
+    final ordenadas = meals
+        .where((m) =>
+            m.estaAberta && m.campus != null && m.dataHoraOuNull != null)
+        .toList()
       ..sort((a, b) => _criadoEm(a).compareTo(_criadoEm(b)));
     for (final meal in ordenadas) {
       doc.refeicoes.putIfAbsent(meal.campus!, () => {})[

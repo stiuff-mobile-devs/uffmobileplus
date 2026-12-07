@@ -177,6 +177,31 @@ class CardapioStatusChip extends StatelessWidget {
   }
 }
 
+/// Selo cinza "Encerrado" para refeição de hoje cujo turno já acabou.
+class CardapioEncerradoChip extends StatelessWidget {
+  const CardapioEncerradoChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        'encerrado'.tr,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.8),
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
 /// Estado vazio / erro centralizado das telas do cardápio.
 class CardapioMensagem extends StatelessWidget {
   final IconData icone;

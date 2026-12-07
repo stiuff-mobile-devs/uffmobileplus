@@ -35,6 +35,9 @@ class CardapioInfoController extends GetxController {
       : '';
 
   Future<void> atualizarTudo() async {
+    // Chamado no initState da tela: espera o quadro atual antes de mexer em
+    // Rx (evita "setState() called during build").
+    await Future<void>.delayed(Duration.zero);
     carregando.value = true;
     try {
       await _cardapio.lerCacheLocal();

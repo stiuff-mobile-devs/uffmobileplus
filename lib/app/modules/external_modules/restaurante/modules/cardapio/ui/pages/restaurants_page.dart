@@ -220,7 +220,14 @@ class _FaixaRu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aberto = Campus.isActive(Campus.getSigla(campus.name));
-    final proxima = proximas.isEmpty ? null : proximas.first;
+    // A próxima que ainda não acabou; se todas de hoje acabaram, a última do
+    // dia (marcada como encerrada).
+    final agora = DateTime.now();
+    bool acabou(MealModel m) =>
+        CardapioExibicao.encerrada(m.dataHora, m.campus, agora);
+    final proxima = proximas.firstWhereOrNull((m) => !acabou(m)) ??
+        (proximas.isEmpty ? null : proximas.last);
+    final proximaAcabou = proxima != null && acabou(proxima);
     final escala = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final altura = (destaque ? 150.0 : 116.0) * escala;
     final dourado = Colors.amber.shade400;
@@ -312,7 +319,9 @@ class _FaixaRu extends StatelessWidget {
                               Text(
                                 proxima == null
                                     ? 'sem_proxima_refeicao'.tr
-                                    : _resumo(proxima),
+                                    : proximaAcabou
+                                        ? '${_resumo(proxima)} · ${'encerrado'.tr}'
+                                        : _resumo(proxima),
                                 maxLines: destaque ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -412,7 +421,9 @@ class _LinhaRefeicao extends StatelessWidget {
         .map((t) => t.trim())
         .where((t) => t.isNotEmpty && t != '-')
         .join(' · ');
-    return Padding(
+    final encerrada =
+        CardapioExibicao.encerrada(d, meal.campus, DateTime.now());
+    final linha = Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,9 +464,14 @@ class _LinhaRefeicao extends StatelessWidget {
               ],
             ),
           ),
+          if (encerrada) ...[
+            const SizedBox(width: 8),
+            const CardapioEncerradoChip(),
+          ],
         ],
       ),
     );
+    return encerrada ? Opacity(opacity: 0.6, child: linha) : linha;
   }
 }
 

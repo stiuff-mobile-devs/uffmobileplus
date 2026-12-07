@@ -66,6 +66,15 @@ void main() {
       expect(doc.doRu('pv'), isEmpty);
     });
 
+    test('fromMeals ignora refeição com data inválida sem derrubar as outras',
+        () {
+      final doc = CardapioDocumento.fromMeals([
+        MealModel(campus: 'gr', date: 'null', main: 'Quebrada', open: 1),
+        _meal('gr', DateTime(2026, 12, 8, 11, 15), main: 'Boa', id: 'ok'),
+      ]);
+      expect(doc.doRu('gr').single.main, 'Boa');
+    });
+
     test('toMap → fromMap mantém as refeições (cache local)', () {
       final original = CardapioDocumento.fromMeals([
         _meal('hu', DateTime(2026, 12, 8, 12), main: 'Lasanha', id: 'x'),

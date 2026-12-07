@@ -86,25 +86,25 @@ class RegraBuscaCardapio {
 class CardapioExibicao {
   CardapioExibicao._();
 
-  /// A refeição ainda interessa: é futura, ou é de hoje e começou há pouco
-  /// (até 3 h depois no almoço do Gragoatá, 2 h nas demais).
-  static bool aindaVale(DateTime refeicao, String? campus, DateTime agora) {
-    if (refeicao.isAfter(agora)) return true;
-    if (refeicao.year == agora.year &&
-        refeicao.month == agora.month &&
-        refeicao.day == agora.day) {
-      if (campus == 'gr' && refeicao.hour == 11) {
-        return refeicao.hour + 3 > agora.hour ||
-            (refeicao.hour + 3 == agora.hour &&
-                refeicao.minute + 15 > agora.minute);
-      }
-      return refeicao.hour + 2 > agora.hour ||
-          (refeicao.hour + 2 == agora.hour && refeicao.minute > agora.minute);
-    }
-    return false;
+  /// A refeição aparece na tela: é de hoje (o dia todo, até a meia-noite,
+  /// mesmo depois do turno) ou do futuro. As de hoje que já acabaram ganham
+  /// o selo "Encerrado" ([encerrada]).
+  static bool aindaVale(DateTime refeicao, String? campus, DateTime agora) =>
+      !refeicao.isBefore(DateTime(agora.year, agora.month, agora.day));
+
+  /// O turno da refeição já acabou no RU (horário de fim de
+  /// `Campus.fimDoTurno`; sem horário conhecido, 2 h depois do início).
+  static bool encerrada(DateTime refeicao, String? campus, DateTime agora) {
+    final fim = Campus.fimDoTurno(campus ?? '',
+        almoco: TurnoRefeicao.daHora(refeicao) == TurnoRefeicao.almoco);
+    final limite = fim == null
+        ? refeicao.add(const Duration(hours: 2))
+        : DateTime(refeicao.year, refeicao.month, refeicao.day, fim.hora,
+            fim.minuto);
+    return agora.isAfter(limite);
   }
 
-  /// Refeições que ainda valem do primeiro dia que tiver alguma (hoje, se
+  /// Refeições que aparecem do primeiro dia que tiver alguma (hoje, se
   /// houver; senão o próximo dia com refeição). Em ordem de horário.
   static List<MealModel> doProximoDia(
       List<MealModel> refeicoes, DateTime agora) {

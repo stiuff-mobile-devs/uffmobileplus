@@ -7,6 +7,7 @@ import '../../controller/menu_controller.dart' as menu;
 import '../../data/models/campus_model.dart';
 import '../../data/models/meal_model.dart';
 import '../../utils/cardapio_app_bar.dart';
+import '../../utils/cardapio_janela.dart';
 import '../widgets/cardapio_refresh_button.dart';
 import '../widgets/cardapio_escolher_ru.dart';
 import '../widgets/cardapio_ru_carrossel.dart';
@@ -292,6 +293,9 @@ class _RefeicaoCard extends StatelessWidget {
     final d = meal.dataHora;
     final hora =
         '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    // Refeição de hoje cujo turno já acabou: continua na tela, mais apagada.
+    final encerrada =
+        CardapioExibicao.encerrada(d, meal.campus, DateTime.now());
 
     final card = Obx(() {
       final selecionado = controller.estaSelecionada(meal);
@@ -311,10 +315,15 @@ class _RefeicaoCard extends StatelessWidget {
                 Icon(CardapioUi.iconeDoTurno(d),
                     color: AppColors.lightBlue(), size: 20),
                 const SizedBox(width: 8),
-                Expanded(
+                Flexible(
                   child: Text('${CardapioUi.turno(d)} · $hora',
                       style: CardapioUi.titulo),
                 ),
+                if (encerrada) ...[
+                  const SizedBox(width: 8),
+                  const CardapioEncerradoChip(),
+                ],
+                const Spacer(),
                 if (selecionado)
                   const Icon(Icons.check_circle_rounded, color: Colors.amber)
                 else
@@ -360,7 +369,10 @@ class _RefeicaoCard extends StatelessWidget {
       );
     });
 
-    if (!controller.isAdmin) return card;
+    final Widget visivel =
+        encerrada ? Opacity(opacity: 0.6, child: card) : card;
+
+    if (!controller.isAdmin) return visivel;
 
     // Nutricionista: deslizar para a esquerda exclui (com confirmação). O
     // cartão some quando o cardápio for relido, não antes.
@@ -383,7 +395,7 @@ class _RefeicaoCard extends StatelessWidget {
         }
         return false;
       },
-      child: card,
+      child: visivel,
     );
   }
 }

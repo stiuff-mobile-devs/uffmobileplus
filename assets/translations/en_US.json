@@ -910,5 +910,6 @@
   "seu_restaurante": "Your restaurant",
   "cardapio_de_hoje": "Today's menu",
   "outros_restaurantes": "Other restaurants",
-  "sem_proxima_refeicao": "No meal scheduled"
+  "sem_proxima_refeicao": "No meal scheduled",
+  "encerrado": "Ended"
 }
