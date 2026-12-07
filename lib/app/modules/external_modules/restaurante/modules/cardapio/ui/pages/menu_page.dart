@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/ui/widgets/responsive_uff_logo.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
-import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 
-import '../../../../utils/restaurante_help.dart';
 import '../../controller/menu_controller.dart' as menu;
 import '../../data/models/campus_model.dart';
 import '../../data/models/meal_model.dart';
+import '../../utils/cardapio_app_bar.dart';
 import '../widgets/cardapio_refresh_button.dart';
+import '../widgets/cardapio_escolher_ru.dart';
+import '../widgets/cardapio_ru_carrossel.dart';
 import '../widgets/cardapio_ui.dart';
 import 'cardapio_historico_page.dart';
 import 'details_page.dart';
@@ -26,11 +27,33 @@ class MenuPage extends StatefulWidget {
 
 class _MenuPageState extends State<MenuPage> {
   final menu.MenuController menuController = Get.find<menu.MenuController>();
+  final GlobalKey<CardapioRuCarrosselState> _carrossel = GlobalKey();
+
+  /// RU na tela agora (muda pelas setas, pelo arrasto ou pela lista).
+  late Campus _campus = widget.location;
 
   @override
   void initState() {
     menuController.abrir(widget.location);
     super.initState();
+  }
+
+  /// Troca de RU: o cardápio de todos já está no aparelho; `abrir` só busca
+  /// no servidor se a regra das janelas mandar.
+  void _trocarPara(Campus campus) {
+    if (campus.name == _campus.name) return;
+    setState(() => _campus = campus);
+    menuController.abrir(campus);
+  }
+
+  Future<void> _escolherNaLista() async {
+    final campus = await escolherRu(
+      titulo: 'escolher_restaurante'.tr,
+      selecionado: _campus.name,
+    );
+    if (campus == null) return;
+    // O carrossel anima até o RU e avisa pelo onMudou.
+    _carrossel.currentState?.irPara(campus);
   }
 
   @override
@@ -40,19 +63,43 @@ class _MenuPageState extends State<MenuPage> {
         final visiveis = controller.refeicoesVisiveis;
         return Scaffold(
           backgroundColor: AppColors.darkBlue(),
-          appBar: AppBars.build(
-            title: widget.location.name,
-            actions: [
+          appBar: cardapioAppBar(
+            titleWidget: InkWell(
+              onTap: _escolherNaLista,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _campus.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_drop_down_rounded,
+                        color: Colors.white),
+                  ],
+                ),
+              ),
+            ),
+            acoes: [
               IconButton(
                 tooltip: 'historico_cardapio'.tr,
                 onPressed: () => Get.to(
-                  () => CardapioHistoricoPage(location: widget.location),
+                  () => CardapioHistoricoPage(location: _campus),
                   transition: Transition.rightToLeft,
                 ),
                 icon: const Icon(Icons.history),
               ),
               CardapioRefreshButton(onPressed: controller.atualizar),
-              AppBars.helpAction(RestauranteHelp.cardapio),
             ],
           ),
           floatingActionButton: Obx(() {
@@ -77,7 +124,16 @@ class _MenuPageState extends State<MenuPage> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              _CabecalhoRu(campus: widget.location),
+              CardapioRuCarrossel(
+                key: _carrossel,
+                rus: Campus.todos,
+                paginaInicial: Campus.todos
+                    .indexWhere((c) => c.name == widget.location.name)
+                    .clamp(0, Campus.todos.length - 1),
+                onMudou: _trocarPara,
+              ),
+              const SizedBox(height: 12),
+              _InfoRu(campus: _campus),
               if (controller.isAdmin) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -142,9 +198,10 @@ class _MenuPageState extends State<MenuPage> {
   }
 }
 
-class _CabecalhoRu extends StatelessWidget {
+/// Endereço e horários do RU da tela (abaixo do carrossel).
+class _InfoRu extends StatelessWidget {
   final Campus campus;
-  const _CabecalhoRu({required this.campus});
+  const _InfoRu({required this.campus});
 
   @override
   Widget build(BuildContext context) {
@@ -159,75 +216,37 @@ class _CabecalhoRu extends StatelessWidget {
     final jantar = faixa(2, 3);
 
     return CardapioCard(
-      padding: EdgeInsets.zero,
+      cor: campus.colorId.color,
+      padding: const EdgeInsets.all(14),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(CardapioUi.raio)),
-            child: Stack(
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 7,
-                  child: Image.asset(
-                    campus.panelImgPath ?? '',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                        color: campus.colorId.color.withValues(alpha: 0.3)),
-                  ),
-                ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: CardapioStatusChip(aberto: Campus.isActive(sigla)),
-                ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 10,
-                  child: Text(
-                    campus.address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
+          Row(
+            children: [
+              Icon(Icons.place_outlined,
+                  size: 18, color: AppColors.lightBlue()),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(campus.address, style: CardapioUi.secundario),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Wrap(
-              spacing: 20,
-              runSpacing: 8,
-              children: [
-                if (almoco != null)
-                  _Horario(
-                      icone: Icons.wb_sunny_outlined,
-                      titulo: 'almoco'.tr,
-                      faixa: almoco),
-                if (jantar != null)
-                  _Horario(
-                      icone: Icons.nightlight_outlined,
-                      titulo: 'jantar'.tr,
-                      faixa: jantar),
-              ],
-            ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 20,
+            runSpacing: 8,
+            children: [
+              if (almoco != null)
+                _Horario(
+                    icone: Icons.wb_sunny_outlined,
+                    titulo: 'almoco'.tr,
+                    faixa: almoco),
+              if (jantar != null)
+                _Horario(
+                    icone: Icons.nightlight_outlined,
+                    titulo: 'jantar'.tr,
+                    faixa: jantar),
+            ],
           ),
         ],
       ),

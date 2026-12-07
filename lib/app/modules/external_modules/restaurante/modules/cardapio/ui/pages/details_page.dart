@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/ui/widgets/responsive_uff_logo.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
-import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 
 import '../../controller/details_controller.dart';
 import '../../data/models/campus_model.dart';
 import '../../data/models/meal_model.dart';
+import '../../utils/cardapio_app_bar.dart';
 import '../widgets/cardapio_ui.dart';
 
 /// Arte do cardápio de uma refeição (com zoom de pinça) e compartilhar.
@@ -47,7 +47,7 @@ class _DetailsPageState extends State<DetailsPage> {
     final d = meal.dataHora;
     return Scaffold(
       backgroundColor: AppColors.darkBlue(),
-      appBar: AppBars.build(title: 'detalhes_refeicao'.tr),
+      appBar: cardapioAppBar(title: 'detalhes_refeicao'.tr),
       body: SafeArea(
         child: Column(
           children: [

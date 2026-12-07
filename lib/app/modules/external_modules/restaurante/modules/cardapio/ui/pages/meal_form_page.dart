@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../utils/restaurante_help.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
-import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import '../../controller/google_groups_controller.dart';
 import '../../controller/restaurants_controller.dart';
 import '../../data/models/meal_model.dart';
+import '../../utils/cardapio_app_bar.dart';
 import '../widgets/meal_form_widget.dart';
 
 class MealFormPage extends StatefulWidget {
@@ -46,10 +45,7 @@ class _MealFormPageState extends State<MealFormPage> {
       builder: (RestaurantsController restaurantsController) {
         return Scaffold(
           backgroundColor: AppColors.darkBlue(),
-          appBar: AppBars.build(
-            title: 'formulario_refeicao'.tr,
-            actions: [AppBars.helpAction(RestauranteHelp.cardapio)],
-          ),
+          appBar: cardapioAppBar(title: 'formulario_refeicao'.tr),
           body: (widget.predefinition != null)
               ? MealFormWidget(predefinition: widget.predefinition)
               : const MealFormWidget(),

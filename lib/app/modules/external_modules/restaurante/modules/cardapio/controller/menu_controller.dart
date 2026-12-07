@@ -7,6 +7,7 @@ import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import '../data/models/campus_model.dart';
 import '../data/models/meal_model.dart';
 import '../services/cardapio_service.dart';
+import '../utils/cardapio_janela.dart';
 import '../ui/pages/meal_form_page.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
@@ -89,22 +90,8 @@ class MenuController extends GetxController {
       .where((m) => m.dataHoraOuNull != null && checkDate(m.dataHora, m.campus))
       .toList();
 
-  bool checkDate(DateTime mealDate, String? campus, {DateTime? agora}) {
-    final now = agora ?? DateTime.now();
-    if (mealDate.isAfter(now)) return true;
-    if (mealDate.year == now.year &&
-        mealDate.month == now.month &&
-        mealDate.day == now.day) {
-      if (campus == "gr" && mealDate.hour == 11) {
-        return mealDate.hour + 3 > now.hour ||
-            (mealDate.hour + 3 == now.hour &&
-                mealDate.minute + 15 > now.minute);
-      }
-      return mealDate.hour + 2 > now.hour ||
-          (mealDate.hour + 2 == now.hour && mealDate.minute > now.minute);
-    }
-    return false;
-  }
+  bool checkDate(DateTime mealDate, String? campus, {DateTime? agora}) =>
+      CardapioExibicao.aindaVale(mealDate, campus, agora ?? DateTime.now());
 
   bool estaSelecionada(MealModel meal) =>
       mealsPressedOnto.any((m) => m.id == meal.id && m.date == meal.date);

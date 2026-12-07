@@ -1,5 +1,6 @@
 import '../data/models/campus_model.dart';
 import '../data/models/cardapio_documento.dart';
+import '../data/models/meal_model.dart';
 
 /// Janela de busca automática do cardápio. O dia tem duas:
 /// - **Almoço**: 00h00 às 14h59;
@@ -78,5 +79,48 @@ class RegraBuscaCardapio {
         ultimaAtualizacao.add(travaAtualizar).difference(agora);
     if (restante.isNegative || restante > travaAtualizar) return Duration.zero;
     return restante;
+  }
+}
+
+/// Regras puras de exibição das refeições (sem leitura no servidor).
+class CardapioExibicao {
+  CardapioExibicao._();
+
+  /// A refeição ainda interessa: é futura, ou é de hoje e começou há pouco
+  /// (até 3 h depois no almoço do Gragoatá, 2 h nas demais).
+  static bool aindaVale(DateTime refeicao, String? campus, DateTime agora) {
+    if (refeicao.isAfter(agora)) return true;
+    if (refeicao.year == agora.year &&
+        refeicao.month == agora.month &&
+        refeicao.day == agora.day) {
+      if (campus == 'gr' && refeicao.hour == 11) {
+        return refeicao.hour + 3 > agora.hour ||
+            (refeicao.hour + 3 == agora.hour &&
+                refeicao.minute + 15 > agora.minute);
+      }
+      return refeicao.hour + 2 > agora.hour ||
+          (refeicao.hour + 2 == agora.hour && refeicao.minute > agora.minute);
+    }
+    return false;
+  }
+
+  /// Refeições que ainda valem do primeiro dia que tiver alguma (hoje, se
+  /// houver; senão o próximo dia com refeição). Em ordem de horário.
+  static List<MealModel> doProximoDia(
+      List<MealModel> refeicoes, DateTime agora) {
+    final validas = refeicoes
+        .where((m) =>
+            m.dataHoraOuNull != null &&
+            aindaVale(m.dataHora, m.campus, agora))
+        .toList()
+      ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
+    if (validas.isEmpty) return const [];
+    final primeiro = validas.first.dataHora;
+    return validas
+        .where((m) =>
+            m.dataHora.year == primeiro.year &&
+            m.dataHora.month == primeiro.month &&
+            m.dataHora.day == primeiro.day)
+        .toList();
   }
 }

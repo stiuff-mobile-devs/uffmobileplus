@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
-import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 
 import '../../data/models/campus_model.dart';
 import '../../data/models/cardapio_documento.dart';
 import '../../data/models/meal_model.dart';
 import '../../services/cardapio_service.dart';
+import '../../utils/cardapio_app_bar.dart';
 
 /// Refeições dos últimos dias que este aparelho já recebeu. Vem só do Hive:
 /// abrir esta tela não lê nada do servidor.
@@ -22,7 +22,7 @@ class CardapioHistoricoPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.darkBlue(),
-      appBar: AppBars.build(title: 'historico_cardapio'.tr),
+      appBar: cardapioAppBar(title: 'historico_cardapio'.tr),
       body: FutureBuilder<List<MealModel>>(
         future: service.historicoDoRu(sigla),
         builder: (context, snapshot) {

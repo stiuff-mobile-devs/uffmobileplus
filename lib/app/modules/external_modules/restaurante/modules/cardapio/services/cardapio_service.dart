@@ -61,6 +61,9 @@ class CardapioService extends GetxService {
 
   final RxBool carregando = false.obs;
 
+  /// Quando o cardápio foi buscado no servidor pela última vez (tela "?").
+  DateTime? get buscadoEm => _buscadoEm;
+
   /// Sugestões do formulário são relidas do servidor no máximo a cada 12 h
   /// (só nutricionistas leem; entre uma e outra, as publicações do próprio
   /// aparelho já entram no cache local).

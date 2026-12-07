@@ -6,6 +6,7 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/menu_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/user/controller/user_data_controller.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/google_groups_controller.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/cardapio_info_controller.dart';
 
 import '../data/repository/restaurant_repository.dart';
 import '../services/cardapio_claims_service.dart';
@@ -51,5 +52,6 @@ class CardapioBindings implements Bindings {
     Get.put<DetailsController>(DetailsController());
 
     Get.lazyPut(() => CardapioGoogleGroupsController());
+    Get.lazyPut(() => CardapioInfoController(), fenix: true);
   }
 }

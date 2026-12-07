@@ -97,6 +97,9 @@ class CardapioClaimsService {
     return resultado.claims?[_claim] == true;
   }
 
+  /// Última verificação salva (tela "?"), ou `null`.
+  Future<CardapioAdminCache?> ultimoResultado() => _lerCache();
+
   Future<CardapioAdminCache?> _lerCache() async {
     try {
       final box = await Hive.openBox(_box);
