@@ -1,5 +1,6 @@
 import '../models/cardapio_documento.dart';
 import '../models/meal_model.dart';
+import '../models/sugestoes_cardapio.dart';
 import '../provider/cardapio_cache_provider.dart';
 import '../provider/meal_resource.dart';
 
@@ -31,6 +32,23 @@ class RestaurantRepository {
         atual: atual,
         legado: legado,
       );
+
+  Future<SugestoesCardapio> buscarSugestoesNoServidor() =>
+      _remoto.buscarSugestoes();
+
+  Future<({SugestoesCardapio sugestoes, DateTime buscadoEm})?>
+      lerSugestoesLocais() => _local.lerSugestoes();
+
+  Future<void> salvarSugestoesLocais(
+          SugestoesCardapio sugestoes, DateTime buscadoEm) =>
+      _local.salvarSugestoes(sugestoes, buscadoEm);
+
+  Future<Map<String, dynamic>?> lerRascunho() => _local.lerRascunho();
+
+  Future<void> salvarRascunho(Map<String, dynamic> rascunho) =>
+      _local.salvarRascunho(rascunho);
+
+  Future<void> apagarRascunho() => _local.apagarRascunho();
 
   Future<CardapioCache?> lerCache() => _local.lerCache();
 

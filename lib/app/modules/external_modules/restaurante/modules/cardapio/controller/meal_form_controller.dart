@@ -5,8 +5,11 @@ import 'package:calendar_date_picker2/calendar_date_picker2.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/restaurants_controller.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import '../data/models/campus_model.dart';
+import '../data/models/cardapio_documento.dart';
 import '../data/models/meal_model.dart';
+import '../data/models/sugestoes_cardapio.dart';
 import '../services/cardapio_service.dart';
+import '../utils/cardapio_publicacao.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 import 'menu_controller.dart' as menu;
 
@@ -19,34 +22,40 @@ class MealFormController extends GetxController {
     menuController = Get.find<menu.MenuController>();
   }
 
-  RxList<String> selectedShifts = <String>[].obs;
-  RxList<String> selectedCampus = <String>[].obs;
-  RxBool canCreate = true.obs;
-
   final CardapioService cardapioService = Get.find<CardapioService>();
 
-  RxList<DateTime?> chosenDates = <DateTime?>[DateTime.now()].obs;
-  RxString chosenDatesInString =
-      '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}'
-          .obs;
-  RxList<DateTime?> pickedDates = <DateTime?>[].obs;
+  /// Turnos e RUs (siglas) escolhidos para uma refeição nova.
+  final RxList<TurnoRefeicao> turnos = <TurnoRefeicao>[].obs;
+  final RxList<String> rus = <String>[].obs;
 
-  @override
-  void onClose() {
-    // Limpa as datas selecionadas quando o controlador é fechado
-    pickedDates.clear();
-    chosenDates.value = <DateTime?>[DateTime.now()];
-    chosenDatesInString.value =
-        '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}';
-    super.onClose();
+  /// Dias escolhidos (sem hora). Padrão: hoje.
+  final RxList<DateTime> dias = <DateTime>[_hoje()].obs;
+
+  final Rx<SugestoesCardapio> sugestoes = SugestoesCardapio().obs;
+
+  RxBool canCreate = true.obs;
+
+  static DateTime _hoje() {
+    final agora = DateTime.now();
+    return DateTime(agora.year, agora.month, agora.day);
   }
 
-  Future<void> selectDates(BuildContext context) async {
-    final List<DateTime?>? pickDates = await showCalendarDatePicker2Dialog(
+  @override
+  void onInit() {
+    super.onInit();
+    _carregarSugestoes();
+  }
+
+  Future<void> _carregarSugestoes() async {
+    sugestoes.value = await cardapioService.sugestoes();
+  }
+
+  Future<void> selecionarDias(BuildContext context) async {
+    final escolhidos = await showCalendarDatePicker2Dialog(
       context: context,
-      value: pickedDates,
+      value: dias.toList(),
       config: CalendarDatePicker2WithActionButtonsConfig(
-        firstDate: DateTime.now(),
+        firstDate: _hoje(),
         lastDate: DateTime(2100),
         controlsTextStyle: const TextStyle(fontSize: 16),
         dayTextStyle: const TextStyle(fontSize: 16),
@@ -54,96 +63,87 @@ class MealFormController extends GetxController {
         calendarType: CalendarDatePicker2Type.multi,
         daySplashColor: Colors.transparent,
       ),
-      dialogSize: const Size(300, 300),
+      dialogSize: const Size(320, 360),
     );
-
-    if (pickDates != null) {
-      final newDates = pickDates.where((date) => date != null).toList();
-      // Adicionar ou remover datas da lista
-      pickedDates.assignAll(newDates);
-      // Atualiza a lista de datas escolhidas
-      chosenDates.value = pickedDates.where((date) => date != null).toList();
-      // Atualiza a string com as datas escolhidas
-      if (pickedDates.length <= 3 && pickedDates.isNotEmpty) {
-        chosenDatesInString.value = pickedDates
-            .map((date) =>
-                date != null ? "${date.day}/${date.month}/${date.year}" : '')
-            .join(', ');
-      } else if (pickedDates.isEmpty) {
-        chosenDates.value = <DateTime?>[DateTime.now()].obs;
-        chosenDatesInString.value =
-            '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}';
-      } else {
-        chosenDatesInString.value =
-            '${pickedDates.take(3).map((date) => date != null ? "${date.day}/${date.month}/${date.year}" : '').join(', ')}...';
-      }
-    }
+    if (escolhidos == null) return;
+    final validos = escolhidos
+        .whereType<DateTime>()
+        .map((d) => DateTime(d.year, d.month, d.day))
+        .toSet()
+        .toList()
+      ..sort();
+    dias.assignAll(validos.isEmpty ? [_hoje()] : validos);
   }
 
-  /// Altera as refeições selecionadas para o conteúdo de [meal], numa
-  /// gravação só: ou todas mudam, ou nenhuma (antes a antiga era apagada
-  /// antes de criar a nova, e podia sumir).
-  Future<void> sendEditRequisition(BuildContext context, MealModel meal,
-      RxList<MealModel> mealsPressed, menu.MenuController mC) async {
-    final selecionadas = mealsPressed.toList();
-    if (selecionadas.isEmpty) return;
-    final many = selecionadas.length > 1;
-    final ultima = selecionadas.last;
+  /// O que será gravado com o [conteudo] e as escolhas atuais.
+  List<MealModel> refeicoesParaPublicar(MealModel conteudo) =>
+      CardapioPublicacao.expandir(
+        conteudo,
+        siglas: rus.toList(),
+        dias: dias.toList(),
+        turnos: turnos.toList(),
+      );
 
-    await _enviar(
-      () => cardapioService.editar(selecionadas, meal),
-      onSucesso: () => AppPopups.success(
-        many ? 'refeicoes_alteradas_sucesso'.tr : 'refeicao_alterada_sucesso'.tr,
-        title: Campus.getName(ultima.campus ?? 'gr'),
-      ),
-      onErro: () => _showMealError(
-        'nao_foi_possivel_editar_refeicao',
-        'msg_tente_mais_tarde',
-        _mealContext(ultima.dataHora, Campus.getShift(ultima.dataHora),
-            Campus.getName(ultima.campus ?? 'gr')),
-      ),
-      motivo: 'editar refeição do cardápio',
-    );
-    mC.clear();
-  }
-
-  /// Publica [meal] em todos os RUs × datas × turnos escolhidos, numa
-  /// gravação só.
-  Future<void> sendRequisition(
-      BuildContext context, MealModel meal, menu.MenuController mC) async {
-    final novas = <MealModel>[];
-    for (final nome in selectedCampus) {
-      final campus = Campus.getSigla(nome);
-      for (final d in chosenDates) {
-        if (d == null) continue;
-        for (final s in selectedShifts) {
-          novas.add(meal.copiarConteudo(
-            date: _getMealDate(d, s, campus),
-            campus: campus,
-          ));
-        }
-      }
-    }
-    if (novas.isEmpty) return;
-
-    await _enviar(
+  /// Publica as refeições já expandidas. `true` se gravou.
+  Future<bool> publicar(List<MealModel> novas) async {
+    if (novas.isEmpty) return false;
+    final ok = await _enviar(
       () => cardapioService.publicar(novas),
       onSucesso: () => AppPopups.success(
         novas.length > 1
             ? 'refeicoes_adicionadas_sucesso'.tr
             : 'refeicao_adicionada_sucesso'.tr,
-        title: selectedCampus.join(', '),
+        title: {for (final m in novas) Campus.getName(m.campus ?? '')}
+            .join(', '),
       ),
       onErro: () => AppPopups.error('msg_tente_mais_tarde'.tr,
           title: 'nao_foi_possivel_criar_refeicao'.tr),
       motivo: 'publicar refeição do cardápio',
     );
-    mC.clear();
+    if (ok) {
+      await cardapioService.apagarRascunho();
+      menuController.clear();
+    }
+    return ok;
+  }
+
+  /// Troca o conteúdo das [selecionadas] por [conteudo], numa gravação só:
+  /// ou todas mudam, ou nenhuma. `true` se gravou.
+  Future<bool> editar(
+      MealModel conteudo, List<MealModel> selecionadas) async {
+    if (selecionadas.isEmpty) return false;
+    final ultima = selecionadas.last;
+    final ok = await _enviar(
+      () => cardapioService.editar(selecionadas, conteudo),
+      onSucesso: () => AppPopups.success(
+        selecionadas.length > 1
+            ? 'refeicoes_alteradas_sucesso'.tr
+            : 'refeicao_alterada_sucesso'.tr,
+        title: Campus.getName(ultima.campus ?? ''),
+      ),
+      onErro: () => AppPopups.error(
+        '${'msg_tente_mais_tarde'.tr}\n${_contexto(ultima)}',
+        title: 'nao_foi_possivel_editar_refeicao'.tr,
+      ),
+      motivo: 'editar refeição do cardápio',
+    );
+    if (ok) menuController.clear();
+    return ok;
+  }
+
+  /// Data · turno · RU, para o aviso dizer qual refeição falhou.
+  String _contexto(MealModel meal) {
+    final d = meal.dataHora;
+    return 'erro_campus_data_turno'.trParams({
+      'campus': Campus.getName(meal.campus ?? ''),
+      'date': '${d.day}/${d.month}/${d.year}',
+      'shift': Campus.getShift(d),
+    });
   }
 
   /// Mostra o carregando, grava e avisa. Tempo esgotado: o Firestore ainda
   /// pode enviar depois, então pede para conferir o cardápio.
-  Future<void> _enviar(
+  Future<bool> _enviar(
     Future<void> Function() gravar, {
     required VoidCallback onSucesso,
     required VoidCallback onErro,
@@ -155,6 +155,7 @@ class MealFormController extends GetxController {
       await gravar();
       AppPopups.hideLoading();
       onSucesso();
+      return true;
     } on TimeoutException {
       AppPopups.hideLoading();
       AppPopups.error('msg_confira_cardapio'.tr,
@@ -167,32 +168,16 @@ class MealFormController extends GetxController {
     } finally {
       canCreate.value = true;
     }
+    return false;
   }
 
-  DateTime _getMealDate(DateTime date, String shift, String campus) {
-    if (shift == 'Almoço') {
-      if (campus == "gr") {}
-      return DateTime(date.year, date.month, date.day, campus == 'gr' ? 11 : 12,
-          campus == 'gr' ? 15 : 0);
-    } else {
-      return DateTime(date.year, date.month, date.day, 17, 0);
-    }
-  }
+  Future<List<MealModel>> refeicoesParaCopiar() =>
+      cardapioService.refeicoesParaCopiar();
 
-  /// Data · turno · campus da refeição, para o usuário saber qual falhou.
-  String _mealContext(DateTime? lastDate, String? lastShift, String campus) {
-    final date =
-        "${lastDate?.day ?? 0}/${lastDate?.month ?? 0}/${lastDate?.year ?? 0}";
-    return 'erro_campus_data_turno'.trParams({
-      'campus': campus,
-      'date': date,
-      'shift': lastShift ?? '',
-    });
-  }
+  Future<Map<String, dynamic>?> lerRascunho() => cardapioService.lerRascunho();
 
-  /// Título = o que aconteceu; mensagem = motivo/o que fazer + qual refeição.
-  void _showMealError(String titleKey, String reasonKey, String mealContext) {
-    AppPopups.error('${reasonKey.tr}\n$mealContext', title: titleKey.tr);
-  }
+  Future<void> salvarRascunho(Map<String, dynamic> rascunho) =>
+      cardapioService.salvarRascunho(rascunho);
 
+  Future<void> apagarRascunho() => cardapioService.apagarRascunho();
 }

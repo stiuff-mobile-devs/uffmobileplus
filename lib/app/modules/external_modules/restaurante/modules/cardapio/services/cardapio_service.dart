@@ -9,6 +9,7 @@ import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 import '../data/models/campus_model.dart';
 import '../data/models/cardapio_documento.dart';
 import '../data/models/meal_model.dart';
+import '../data/models/sugestoes_cardapio.dart';
 import '../data/provider/cardapio_cache_provider.dart';
 import '../data/repository/restaurant_repository.dart';
 import '../utils/cardapio_janela.dart';
@@ -60,7 +61,14 @@ class CardapioService extends GetxService {
 
   final RxBool carregando = false.obs;
 
+  /// Sugestões do formulário são relidas do servidor no máximo a cada 12 h
+  /// (só nutricionistas leem; entre uma e outra, as publicações do próprio
+  /// aparelho já entram no cache local).
+  static const Duration validadeSugestoes = Duration(hours: 12);
+
   CardapioDocumento _historico = CardapioDocumento.vazio();
+  SugestoesCardapio? _sugestoes;
+  DateTime? _sugestoesBuscadasEm;
   String? _janela;
   DateTime? _buscadoEm;
   bool _legado = false;
@@ -205,6 +213,113 @@ class CardapioService extends GetxService {
   }
 
   // ---------------------------------------------------------------------------
+  // Formulário das nutricionistas: sugestões, copiar e rascunho.
+  // ---------------------------------------------------------------------------
+
+  /// Sugestões de pratos e ingredientes. Usa o cache local por até
+  /// [validadeSugestoes]; se o servidor falhar, fica com o que tiver (ou
+  /// vazio). Nunca lança.
+  Future<SugestoesCardapio> sugestoes({bool forcar = false}) async {
+    if (_sugestoes == null) {
+      try {
+        final local = await _repository.lerSugestoesLocais();
+        _sugestoes = local?.sugestoes;
+        _sugestoesBuscadasEm = local?.buscadoEm;
+      } catch (e, s) {
+        CrashReporter.recordError(e, s, reason: 'ler sugestões do cardápio');
+      }
+    }
+    final agora = DateTime.now();
+    final buscadoEm = _sugestoesBuscadasEm;
+    final valido = buscadoEm != null &&
+        !buscadoEm.isAfter(agora) &&
+        agora.difference(buscadoEm) < validadeSugestoes;
+    if (!forcar && valido && _sugestoes != null) return _sugestoes!;
+
+    try {
+      final remotas = await _repository
+          .buscarSugestoesNoServidor()
+          .timeout(limiteGravacao);
+      _sugestoes = remotas;
+      _sugestoesBuscadasEm = agora;
+      await _repository.salvarSugestoesLocais(remotas, agora);
+    } catch (e, s) {
+      CrashReporter.recordError(e, s,
+          reason: 'buscar sugestões do cardápio no servidor');
+    }
+    return _sugestoes ?? SugestoesCardapio();
+  }
+
+  Future<void> _acrescentarSugestoes(List<MealModel> publicadas) async {
+    final atual = _sugestoes;
+    if (atual == null || publicadas.isEmpty) return;
+    publicadas.forEach(atual.adicionarRefeicao);
+    try {
+      await _repository.salvarSugestoesLocais(
+          atual, _sugestoesBuscadasEm ?? DateTime.now());
+    } catch (e, s) {
+      CrashReporter.recordError(e, s, reason: 'salvar sugestões do cardápio');
+    }
+  }
+
+  /// Refeições que dá para copiar no formulário: as publicadas (hoje e
+  /// futuro) e o histórico local, de todos os RUs, sem repetir o mesmo
+  /// cardápio. Da mais recente para a mais antiga. Não lê o servidor.
+  Future<List<MealModel>> refeicoesParaCopiar({int limite = 30}) async {
+    await _garantirCacheLocal();
+    final todas = <MealModel>[
+      for (final sigla in {
+        ...documento.value.refeicoes.keys,
+        ..._historico.refeicoes.keys,
+      }) ...[
+        ...documento.value.doRu(sigla),
+        ..._historico.doRu(sigla),
+      ],
+    ]..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+
+    final vistos = <String>{};
+    final resultado = <MealModel>[];
+    for (final meal in todas) {
+      final assinatura = [
+        meal.main,
+        meal.garnish,
+        meal.side,
+        meal.salad1,
+        meal.salad2,
+        meal.dessert,
+      ].map((t) => SugestoesCardapio.normalizar(t ?? '')).join('|');
+      if (vistos.add(assinatura)) resultado.add(meal);
+      if (resultado.length >= limite) break;
+    }
+    return resultado;
+  }
+
+  Future<Map<String, dynamic>?> lerRascunho() async {
+    try {
+      return await _repository.lerRascunho();
+    } catch (e, s) {
+      CrashReporter.recordError(e, s, reason: 'ler rascunho do cardápio');
+      return null;
+    }
+  }
+
+  Future<void> salvarRascunho(Map<String, dynamic> rascunho) async {
+    try {
+      await _repository.salvarRascunho(rascunho);
+    } catch (e, s) {
+      CrashReporter.recordError(e, s, reason: 'salvar rascunho do cardápio');
+    }
+  }
+
+  Future<void> apagarRascunho() async {
+    try {
+      await _repository.apagarRascunho();
+    } catch (e, s) {
+      CrashReporter.recordError(e, s, reason: 'apagar rascunho do cardápio');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Gravações das nutricionistas. Lançam em caso de erro ou de tempo esgotado
   // (TimeoutException); quem chama mostra o aviso.
   // ---------------------------------------------------------------------------
@@ -258,6 +373,10 @@ class CardapioService extends GetxService {
     List<MealModel> fechar = const [],
     List<({String sigla, String chave})> remover = const [],
   }) async {
+    // Garante que o documento de sugestões já foi criado a partir da `meals`
+    // antes da primeira publicação (senão a publicação o criaria só com os
+    // pratos dela).
+    if (criar.isNotEmpty) await sugestoes();
     await _repository
         .gravar(
           criar: criar,
@@ -267,6 +386,7 @@ class CardapioService extends GetxService {
           legado: _legado,
         )
         .timeout(limiteGravacao);
+    await _acrescentarSugestoes(criar);
     // Relê para a nutricionista ver o resultado (só admins gravam: custo
     // desprezível). Não conta para a trava do botão Atualizar.
     await _buscar();

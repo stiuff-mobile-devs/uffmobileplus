@@ -6,6 +6,7 @@ import 'package:uffmobileplus/app/data/services/external_modules_services.dart';
 
 import '../models/cardapio_documento.dart';
 import '../models/meal_model.dart';
+import '../models/sugestoes_cardapio.dart';
 
 /// Acesso ao Firestore do cardápio (app `cardapio`, projeto cardapioru).
 ///
@@ -25,6 +26,9 @@ class MealResource {
 
   CollectionReference<Map<String, dynamic>> get _meals =>
       _firestore.collection('meals');
+
+  DocumentReference<Map<String, dynamic>> get _sugestoes =>
+      _firestore.collection('cardapio').doc('sugestoes');
 
   String? _emailGoogle() {
     final cardapioEmail = _cardapioAuth.currentUser?.email?.trim();
@@ -63,6 +67,30 @@ class MealResource {
     final meals =
         query.docs.map((doc) => MealModel.fromJson(doc.data(), doc.id)).toList();
     return (documento: CardapioDocumento.fromMeals(meals), legado: true);
+  }
+
+  /// Máximo de refeições lidas da `meals` para montar as sugestões na
+  /// primeira vez (= máximo de leituras dessa montagem).
+  static const int limiteMontagemSugestoes = 1000;
+
+  /// Sugestões do formulário (só nutricionistas leem). Na primeira vez, se o
+  /// documento ainda não existe, monta a partir das
+  /// [limiteMontagemSugestoes] refeições mais recentes da `meals` (no máximo
+  /// essa quantidade de leituras, uma vez só) e grava.
+  Future<SugestoesCardapio> buscarSugestoes() async {
+    const servidor = GetOptions(source: Source.server);
+    final snapshot = await _sugestoes.get(servidor);
+    if (snapshot.exists) return SugestoesCardapio.fromMap(snapshot.data());
+
+    // `date` é texto `yyyy-MM-dd HH:mm...`: a ordem do texto é a da data.
+    final todas = await _meals
+        .orderBy('date', descending: true)
+        .limit(limiteMontagemSugestoes)
+        .get(servidor);
+    final sugestoes = SugestoesCardapio.deRefeicoes(
+        todas.docs.map((doc) => MealModel.fromJson(doc.data(), doc.id)));
+    await _sugestoes.set(sugestoes.toMap(), SetOptions(merge: true));
+    return sugestoes;
   }
 
   /// Grava tudo numa operação só (`WriteBatch`): ou tudo é salvo, ou nada.
@@ -125,6 +153,8 @@ class MealResource {
           meal.toEntrada(mealsId: ref.id, atualizadoEm: agora);
     }
 
+    _sugestoesDaGravacao(batch, criar);
+
     batch.set(
       _documento,
       {
@@ -136,5 +166,33 @@ class MealResource {
     );
 
     await batch.commit();
+  }
+
+  /// Acrescenta às sugestões os pratos e ingredientes de [criar], na mesma
+  /// gravação (1 escrita a mais por publicação).
+  void _sugestoesDaGravacao(WriteBatch batch, List<MealModel> criar) {
+    final pratos = <String, Set<String>>{};
+    final ingredientes = <String, Map<String, String>>{};
+    for (final meal in criar) {
+      final c = SugestoesCardapio.contribuicao(meal);
+      c.pratos.forEach((campo, lista) {
+        pratos.putIfAbsent(campo, () => {}).addAll(lista);
+      });
+      c.ingredientes.forEach((campo, mapa) {
+        ingredientes.putIfAbsent(campo, () => {}).addAll(mapa);
+      });
+    }
+    if (pratos.isEmpty) return;
+    batch.set(
+      _sugestoes,
+      {
+        'pratos': {
+          for (final e in pratos.entries)
+            e.key: FieldValue.arrayUnion(e.value.toList()),
+        },
+        if (ingredientes.isNotEmpty) 'ingredientes': ingredientes,
+      },
+      SetOptions(merge: true),
+    );
   }
 }
