@@ -10,6 +10,7 @@ import '../services/cardapio_service.dart';
 import '../ui/pages/meal_form_page.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
+/// Tela de um RU: refeições, seleção (nutricionistas), editar e excluir.
 class MenuController extends GetxController {
   MenuController();
 
@@ -22,25 +23,19 @@ class MenuController extends GetxController {
 
   Worker? _documentoWorker;
 
-  RxBool isBlurred = false.obs;
-
   RxBool canDelete = false.obs;
   RxBool canEdit = false.obs;
 
-  Campus selectedLocation = Campus(
-      name: 'Gragoatá',
-      address: 'R. Prof. Marcos Waldemar de Freitas Reis',
-      colorId: LocationColor.orange,
-      iconImgPath: 'assets/modules/restaurant/img/gr.png',
-      panelImgPath: 'assets/modules/restaurant/img/gr-banner.png');
+  Campus selectedLocation = Campus.todos.first;
 
   final RxList<MealModel> _meals = <MealModel>[].obs;
 
+  /// Refeições selecionadas (toque longo) pela nutricionista.
+  final RxList<MealModel> mealsPressedOnto = <MealModel>[].obs;
+
   String get _sigla => Campus.getSigla(selectedLocation.name);
 
-  void toggleBlur() {
-    isBlurred.value = !isBlurred.value;
-  }
+  bool get isAdmin => restaurantController.isAdminModeEnabled() ?? false;
 
   /// Abre o cardápio de um RU: mostra o que está no aparelho e só busca no
   /// servidor se a regra das janelas mandar (ver `RegraBuscaCardapio`).
@@ -86,8 +81,44 @@ class MenuController extends GetxController {
     update();
   }
 
-  RxList<MealModel> getMeals() {
-    return _meals;
+  RxList<MealModel> getMeals() => _meals;
+
+  /// Refeições que ainda interessam: futuras e as de hoje até um pouco depois
+  /// do início (3 h no almoço do Gragoatá, 2 h nas demais).
+  List<MealModel> get refeicoesVisiveis => _meals
+      .where((m) => m.dataHoraOuNull != null && checkDate(m.dataHora, m.campus))
+      .toList();
+
+  bool checkDate(DateTime mealDate, String? campus, {DateTime? agora}) {
+    final now = agora ?? DateTime.now();
+    if (mealDate.isAfter(now)) return true;
+    if (mealDate.year == now.year &&
+        mealDate.month == now.month &&
+        mealDate.day == now.day) {
+      if (campus == "gr" && mealDate.hour == 11) {
+        return mealDate.hour + 3 > now.hour ||
+            (mealDate.hour + 3 == now.hour &&
+                mealDate.minute + 15 > now.minute);
+      }
+      return mealDate.hour + 2 > now.hour ||
+          (mealDate.hour + 2 == now.hour && mealDate.minute > now.minute);
+    }
+    return false;
+  }
+
+  bool estaSelecionada(MealModel meal) =>
+      mealsPressedOnto.any((m) => m.id == meal.id && m.date == meal.date);
+
+  /// Toque longo (só nutricionistas): marca ou desmarca a refeição.
+  void alternarSelecao(MealModel meal) {
+    if (!isAdmin) return;
+    final existente =
+        mealsPressedOnto.firstWhereOrNull((m) => m.id == meal.id && m.date == meal.date);
+    existente == null
+        ? mealsPressedOnto.add(meal)
+        : mealsPressedOnto.remove(existente);
+    canDelete.value = mealsPressedOnto.isNotEmpty;
+    updateCanEdit();
   }
 
   void clear() {
@@ -96,47 +127,37 @@ class MenuController extends GetxController {
     canEdit.value = false;
   }
 
-  RxList<MealModel> mealsPressedOnto = <MealModel>[].obs;
-
   void handleEditAction(RxList<MealModel> mealsPressed) {
     // Captura o item antes: a lista pode mudar até a rota ser construída.
     final meal = mealsPressed.first;
     Get.to(
-      () => MealFormPage(
-        predefinition: meal,
-      ),
+      () => MealFormPage(predefinition: meal),
       transition: Transition.rightToLeft,
     );
   }
 
   Future<void> handleDeleteAction(RxList<MealModel> mealsPressed) async {
     final selecionadas = mealsPressed.toList();
-    final resposta = await showDeletionDialog(Get.context!,
-        isMultiple: selecionadas.length > 1);
-    if (resposta == 200) {
+    final confirmou = await confirmarExclusao(isMultiple: selecionadas.length > 1);
+    if (confirmou) {
       await removeMeals(selecionadas);
       clear();
     }
   }
 
-  Future<int> showDeletionDialog(BuildContext context,
-      {isMultiple = false}) async {
-    // Mantém o contrato antigo: 200 confirma, -1 cancela.
-    final confirmed = await AppPopups.confirm(
-      title: (isMultiple)
-          ? 'excluir_refeicoes_titulo'.tr
-          : 'excluir_refeicao_titulo'.tr,
-      message: (isMultiple)
-          ? 'confirmar_exclusao_refeicoes_multi'.tr
-          : 'confirmar_exclusao_refeicao'.tr,
-      icon: Icons.delete_outline_rounded,
-      confirmText: 'excluir'.tr,
-      cancelText: 'cancelar'.tr,
-      destructive: true,
-      dismissible: false,
-    );
-    return confirmed ? 200 : -1;
-  }
+  Future<bool> confirmarExclusao({bool isMultiple = false}) => AppPopups.confirm(
+        title: isMultiple
+            ? 'excluir_refeicoes_titulo'.tr
+            : 'excluir_refeicao_titulo'.tr,
+        message: isMultiple
+            ? 'confirmar_exclusao_refeicoes_multi'.tr
+            : 'confirmar_exclusao_refeicao'.tr,
+        icon: Icons.delete_outline_rounded,
+        confirmText: 'excluir'.tr,
+        cancelText: 'cancelar'.tr,
+        destructive: true,
+        dismissible: false,
+      );
 
   /// Exclui as refeições numa gravação só (ou todas, ou nenhuma) e avisa o
   /// resultado. A lista da tela se atualiza sozinha pelo serviço.
@@ -172,35 +193,27 @@ class MenuController extends GetxController {
     return false;
   }
 
-  bool areEqual(RxList<MealModel> mealsPressed) {
+  /// Só dá para editar várias de uma vez se todas têm o mesmo conteúdo.
+  bool areEqual(List<MealModel> mealsPressed) {
     if (mealsPressed.isEmpty) return true;
-    MealModel firstElement = mealsPressed.first;
-    return mealsPressed.every((item) {
-      return item.campus == firstElement.campus &&
-          item.dessert == firstElement.dessert &&
-          item.garnish == firstElement.garnish &&
-          item.garnishIngr == firstElement.garnishIngr &&
-          item.main == firstElement.main &&
-          item.mainIngr == firstElement.mainIngr &&
-          item.observ == firstElement.observ &&
-          item.salad1 == firstElement.salad1 &&
-          item.salad2 == firstElement.salad2 &&
-          item.side == firstElement.side &&
-          item.open == firstElement.open &&
-          item.sideIngr == firstElement.sideIngr;
-    });
+    final first = mealsPressed.first;
+    return mealsPressed.every((item) =>
+        item.campus == first.campus &&
+        item.dessert == first.dessert &&
+        item.garnish == first.garnish &&
+        item.garnishIngr == first.garnishIngr &&
+        item.main == first.main &&
+        item.mainIngr == first.mainIngr &&
+        item.observ == first.observ &&
+        item.salad1 == first.salad1 &&
+        item.salad2 == first.salad2 &&
+        item.side == first.side &&
+        item.open == first.open &&
+        item.sideIngr == first.sideIngr);
   }
 
   void updateCanEdit() {
-    if (mealsPressedOnto.isEmpty) {
-      canEdit.value = false;
-      return;
-    }
-    if (areEqual(mealsPressedOnto)) {
-      canEdit.value = true;
-      return;
-    }
-    canEdit.value = false;
+    canEdit.value = mealsPressedOnto.isNotEmpty && areEqual(mealsPressedOnto);
   }
 
   @override
@@ -210,233 +223,17 @@ class MenuController extends GetxController {
     // tela acompanha o documento do serviço.
     _documentoWorker =
         ever(cardapioService.documento, (_) => _aplicarDocumento());
+    // A verificação de nutricionista termina depois: redesenha a tela.
+    _adminWorker = ever(
+        restaurantController.googleGroupsController.isAdmin, (_) => update());
   }
+
+  Worker? _adminWorker;
 
   @override
   void onClose() {
     _documentoWorker?.dispose();
+    _adminWorker?.dispose();
     super.onClose();
-  }
-}
-
-class MenuListController extends GetxController {
-  late final ScrollController scrollController = ScrollController();
-  bool isScrolling = false;
-
-  MenuController MMController = Get.find<MenuController>();
-  RestaurantsController restaurantsController =
-      Get.find<RestaurantsController>();
-
-  String getShortField(String txt, {int maxLength = 30}) {
-    return txt.length <= maxLength ? txt : '${txt.substring(0, maxLength)}...';
-  }
-
-  String getDayOfWeek(int day) {
-    List<String> diasDaSemana = [
-      'segunda_feira'.tr,
-      'terca_feira'.tr,
-      'quarta_feira'.tr,
-      'quinta_feira'.tr,
-      'sexta_feira'.tr,
-      'sabado'.tr,
-      'domingo'.tr,
-    ];
-    return diasDaSemana[day - 1];
-  }
-
-  bool checkDate(DateTime mealDate, String? campus) {
-    DateTime now = DateTime.now();
-    if (mealDate.isAfter(now)) {
-      return true;
-    } else if (mealDate.year == now.year &&
-        mealDate.month == now.month &&
-        mealDate.day == now.day) {
-      if (campus == "gr" && mealDate.hour == 11) {
-        return mealDate.hour + 3 > now.hour ||
-            (mealDate.hour + 3 == now.hour &&
-                mealDate.minute + 15 > now.minute);
-      } else {
-        return mealDate.hour + 2 > now.hour ||
-            (mealDate.hour + 2 == now.hour && mealDate.minute > now.minute);
-      }
-    }
-    return false;
-  }
-
-  // Update Opacity & Drag
-  var containerOpacityValues = <double>[].obs;
-  var containerLeftValues = <double>[].obs;
-
-  @override
-  void onInit() {
-    super.onInit();
-    containerOpacityValues.addAll([1.0]);
-    containerLeftValues.addAll([0.0]);
-  }
-
-  @override
-  dispose() {
-    scrollController.dispose();
-    super.dispose();
-  }
-
-  /// Posição horizontal do cartão [i] (0.0 se ainda não foi arrastado).
-  double leftValueAt(int i) =>
-      i >= 0 && i < containerLeftValues.length ? containerLeftValues[i] : 0.0;
-
-  /// Opacidade do cartão [i] (1.0 se ainda não foi arrastado).
-  double opacityValueAt(int i) => i >= 0 && i < containerOpacityValues.length
-      ? containerOpacityValues[i]
-      : 1.0;
-
-  /// Garante espaço nas listas até o índice [i]. Chamado só em gestos (fora
-  /// do build), pois alterar as RxList notifica os Obx dos cartões.
-  void _ensureLength(int i) {
-    if (i < 0) return;
-    while (containerLeftValues.length <= i) {
-      containerLeftValues.add(0.0);
-    }
-    while (containerOpacityValues.length <= i) {
-      containerOpacityValues.add(1.0);
-    }
-  }
-
-  void updateOpacity(int index, double dragPercentage) {
-    _ensureLength(index);
-    if (index >= 0 && index < containerOpacityValues.length) {
-      containerOpacityValues[index] = (1.0 - dragPercentage).clamp(0.0, 1.0);
-    }
-  }
-
-  RxList<MealModel> getPressedOnto() {
-    return MMController.mealsPressedOnto;
-  }
-
-  void setPressedOnto(RxList<MealModel> newList) {
-    MMController.mealsPressedOnto = newList;
-  }
-
-  void handlePress(int index, MealModel meal) {
-    if (restaurantsController.isAdminModeEnabled() ?? false) {
-      var L = getPressedOnto();
-      if (L.contains(meal)) {
-        L.remove(meal);
-      } else {
-        L.add(meal);
-      }
-      if (L.isNotEmpty) {
-        MMController.canDelete.value = true;
-      } else {
-        MMController.canDelete.value = false;
-      }
-      MMController.updateCanEdit();
-      setPressedOnto(L);
-    }
-  }
-
-  void handleDragUpdate(int index, double deltaDx, double screenWidth) {
-    if (restaurantsController.isAdminModeEnabled() ?? false) {
-      _ensureLength(index);
-      if (index >= 0 && index < containerLeftValues.length) {
-        containerLeftValues[index] += deltaDx * 2;
-        containerLeftValues[index] =
-            containerLeftValues[index].clamp(0.0, double.infinity);
-
-        double dragPercentage = containerLeftValues[index] / screenWidth;
-        updateOpacity(index, dragPercentage);
-      }
-    }
-  }
-
-  void resetContainerStates() {
-    containerLeftValues
-        .assignAll(List.generate(containerLeftValues.length, (index) => 0.0));
-    containerOpacityValues.assignAll(
-        List.generate(containerOpacityValues.length, (index) => 1.0));
-  }
-
-  void resetContainerState(int index) {
-    if (index >= 0 && index < containerLeftValues.length) {
-      containerLeftValues[index] = 0.0;
-      containerOpacityValues[index] = 1.0;
-    }
-  }
-
-  bool? shouldTap;
-  // Future<bool> showTapWarning(bool toConfirm) async {
-  //   await customAlertDialog(
-  //     Get.context!,
-  //     title: toConfirm ? "Confirmar Presença" : "Desconfirmar Presença",
-  //     desc: toConfirm
-  //         ? "Você tem certeza de que deseja confirmar sua presença nesta refeição?\nA coleta dessa informação ajudará a equipe de nutricionistas a estimar a demanda no Restaurante Universitário."
-  //         : "Você tem certeza de que deseja remover sua confirmação de presença nesta refeição?",
-  //     onConfirm: () {
-  //       shouldTap = true;
-  //     },
-  //     onCancel: () {
-  //       shouldTap = false;
-  //     },
-  //     btnConfirmColor: Colors.green,
-  //     btnConfirmText: "Sim",
-  //     btnCancelText: "Não",
-  //     dismissOnTouchOutside: true,
-  //     dismissOnBackKeyPress: true,
-  //   ).show();
-  //   return shouldTap ?? false;
-  // }
-
-  RxInt indexIsLoading = RxInt(-1);
-  Future<void> handleTap(int index, MealModel meal) async {
-    // if (userRepository.getIsLogged()) {
-    //   if (indexIsLoading.value != index) {
-    //     if (await showTapWarning(!MMController.checkAccepted(meal))) {
-    //       indexIsLoading.value = index;
-    //       if (MMController.checkAccepted(meal)) {
-    //         await restaurantProvider.unconfirm(meal);
-    //         MMController.fetchAcceptedMeals();
-    //       } else {
-    //         if (await restaurantProvider.confirm(meal) != 204) {
-    //           MMController.fetchAcceptedMeal(meal);
-    //         } else {
-    //           Get.snackbar(
-    //             'Erro',
-    //             'Não é possível confirmar a sua presença em duas refeições com data e turno equivalentes.',
-    //             snackPosition: SnackPosition.BOTTOM,
-    //             colorText: Colors.white,
-    //           );
-    //         }
-    //       }
-    //     }
-    //     Future.delayed(const Duration(milliseconds: 500), () {
-    //       indexIsLoading.value = -1;
-    //     });
-    //   }
-    // }
-  }
-
-  Future<void> handleDragEnd(int index, MealModel meal) async {
-    if (restaurantsController.isAdminModeEnabled() ?? false) {
-      if (opacityValueAt(index) == 0) {
-        int resposta = await MMController.showDeletionDialog(Get.context!);
-        Future.delayed(const Duration(milliseconds: 1000), () async {
-          if (resposta == 200) {
-            await MMController.removeMeals([meal]);
-            MMController.clear();
-            await Future.delayed(const Duration(milliseconds: 500), () {
-              resetContainerStates();
-            });
-          } else if (resposta == -1) {
-            resetContainerState(index);
-          } else {
-            AppPopups.error(
-              'msg_tente_mais_tarde'.tr,
-              title: 'nao_foi_possivel_remover_refeicao'.tr,
-            );
-          }
-        });
-      } else {
-        resetContainerState(index);
-      }
-    }
   }
 }

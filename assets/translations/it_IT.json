@@ -870,5 +870,18 @@
   "alterando_refeicoes": "Modifica di @count pasto/i:",
   "pratos": "Piatti",
   "revisar_e_publicar": "Rivedi e pubblica",
-  "sera_publicado_em": "Comparirà in @count pasto/i:"
+  "sera_publicado_em": "Comparirà in @count pasto/i:",
+  "compartilhar": "Condividi",
+  "compartilhar_cardapio_texto": "Guarda il menù della mensa dell'UFF! Scarica UFF Mobile Plus (Android e iOS) per vedere di più.",
+  "nao_foi_possivel_compartilhar": "Impossibile condividere il menù",
+  "nao_foi_possivel_gerar_cartaz": "Impossibile creare il cartellone di questo pasto. Riprova tra poco.",
+  "dica_zoom_cartaz": "Usa due dita per ingrandire.",
+  "cardapio_do": "Menù del",
+  "cardapio_sujeito_alteracoes": "Menù soggetto a variazioni.",
+  "ver_cartaz": "Vedi cartellone",
+  "nova_refeicao": "Nuovo pasto",
+  "refeicoes_selecionadas": "@count selezionato/i",
+  "limpar_selecao": "Annulla selezione",
+  "dica_admin_cardapio": "Tieni premuto per selezionare. Scorri a sinistra per eliminare.",
+  "amanha": "Domani"
 }

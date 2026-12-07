@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../../../../../../routes/app_routes.dart';
+import '../../../../utils/restaurante_help.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
@@ -48,17 +48,7 @@ class _MealFormPageState extends State<MealFormPage> {
           backgroundColor: AppColors.darkBlue(),
           appBar: AppBars.build(
             title: 'formulario_refeicao'.tr,
-            actions: [
-              IconButton(
-                  onPressed: () {
-                    Get.toNamed(Routes.WEB_VIEW, arguments: {
-                      'url':
-                          'https://citsmart.uff.br/citsmart/pages/knowledgeBasePortal/knowledgeBasePortal.load#/knowledge/4060',
-                      'title': 'restaurant'.tr
-                    });
-                  },
-                  icon: const Icon(Icons.question_mark)),
-            ],
+            actions: [AppBars.helpAction(RestauranteHelp.cardapio)],
           ),
           body: (widget.predefinition != null)
               ? MealFormWidget(predefinition: widget.predefinition)

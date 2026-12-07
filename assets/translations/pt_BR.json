@@ -870,5 +870,18 @@
   "alterando_refeicoes": "Alterando @count refeição(ões):",
   "pratos": "Pratos",
   "revisar_e_publicar": "Revisar e publicar",
-  "sera_publicado_em": "Vai aparecer em @count refeição(ões):"
+  "sera_publicado_em": "Vai aparecer em @count refeição(ões):",
+  "compartilhar": "Compartilhar",
+  "compartilhar_cardapio_texto": "Confira o cardápio do RU da UFF! Baixe o UFF Mobile Plus (Android e iOS) para ver mais.",
+  "nao_foi_possivel_compartilhar": "Não foi possível compartilhar o cardápio",
+  "nao_foi_possivel_gerar_cartaz": "Não foi possível gerar o cartaz desta refeição. Tente de novo em alguns instantes.",
+  "dica_zoom_cartaz": "Use dois dedos para aproximar.",
+  "cardapio_do": "Cardápio do",
+  "cardapio_sujeito_alteracoes": "Cardápio sujeito a alterações.",
+  "ver_cartaz": "Ver cartaz",
+  "nova_refeicao": "Nova refeição",
+  "refeicoes_selecionadas": "@count selecionada(s)",
+  "limpar_selecao": "Limpar seleção",
+  "dica_admin_cardapio": "Toque e segure para selecionar. Deslize para a esquerda para excluir.",
+  "amanha": "Amanhã"
 }

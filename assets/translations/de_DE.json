@@ -870,5 +870,18 @@
   "alterando_refeicoes": "@count Mahlzeit(en) werden geändert:",
   "pratos": "Gerichte",
   "revisar_e_publicar": "Prüfen und veröffentlichen",
-  "sera_publicado_em": "Erscheint in @count Mahlzeit(en):"
+  "sera_publicado_em": "Erscheint in @count Mahlzeit(en):",
+  "compartilhar": "Teilen",
+  "compartilhar_cardapio_texto": "Sieh dir den Speiseplan der UFF-Mensa an! Lade UFF Mobile Plus (Android und iOS) herunter, um mehr zu sehen.",
+  "nao_foi_possivel_compartilhar": "Speiseplan konnte nicht geteilt werden",
+  "nao_foi_possivel_gerar_cartaz": "Das Plakat für diese Mahlzeit konnte nicht erstellt werden. Versuche es gleich noch einmal.",
+  "dica_zoom_cartaz": "Mit zwei Fingern zoomen.",
+  "cardapio_do": "Speiseplan zum",
+  "cardapio_sujeito_alteracoes": "Änderungen vorbehalten.",
+  "ver_cartaz": "Plakat ansehen",
+  "nova_refeicao": "Neue Mahlzeit",
+  "refeicoes_selecionadas": "@count ausgewählt",
+  "limpar_selecao": "Auswahl aufheben",
+  "dica_admin_cardapio": "Gedrückt halten zum Auswählen. Nach links wischen zum Löschen.",
+  "amanha": "Morgen"
 }

@@ -1,601 +1,471 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:uffmobileplus/app/ui/widgets/responsive_uff_logo.dart';
+import 'package:uffmobileplus/app/utils/color_pallete.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
-import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/widgets/custom_polygon.dart';
-import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/widgets/menu_widget.dart';
-import '../../../../../../../routes/app_routes.dart';
+
+import '../../../../utils/restaurante_help.dart';
 import '../../controller/menu_controller.dart' as menu;
-import '../../controller/restaurants_controller.dart';
 import '../../data/models/campus_model.dart';
+import '../../data/models/meal_model.dart';
 import '../widgets/cardapio_refresh_button.dart';
+import '../widgets/cardapio_ui.dart';
 import 'cardapio_historico_page.dart';
+import 'details_page.dart';
 import 'meal_form_page.dart';
 
+/// Cardápio de um RU: cabeçalho com foto, situação e horários, e as
+/// refeições de hoje em diante agrupadas por dia.
 class MenuPage extends StatefulWidget {
   final Campus location;
-  const MenuPage({
-    super.key,
-    required this.location,
-  });
+  const MenuPage({super.key, required this.location});
 
   @override
   State<MenuPage> createState() => _MenuPageState();
 }
 
-class _MenuPageState extends State<MenuPage> with TickerProviderStateMixin {
+class _MenuPageState extends State<MenuPage> {
   final menu.MenuController menuController = Get.find<menu.MenuController>();
-
-  late AnimationController editAnimationController;
-  late AnimationController deleteAnimationController;
 
   @override
   void initState() {
     menuController.abrir(widget.location);
     super.initState();
-    editAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    );
-    deleteAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 1000),
-      vsync: this,
-    );
-  }
-
-  @override
-  void dispose() {
-    editAnimationController.dispose();
-    deleteAnimationController.dispose();
-    super.dispose();
-  }
-
-  Widget _buildBottomBar(BuildContext context, menu.MenuController controller) {
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SizedBox(
-        height: 90.0,
-        child: Stack(
-          children: [
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: CustomPolygon(
-                points: [
-                  const Offset(0, 0),
-                  const Offset(0, 56),
-                  Offset(MediaQuery.of(context).size.width, 56),
-                  Offset(MediaQuery.of(context).size.width, 0),
-                  Offset(MediaQuery.of(context).size.width * 0.75, 0),
-                  Offset(MediaQuery.of(context).size.width / 2, 16),
-                  Offset(MediaQuery.of(context).size.width * 0.25, 0),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 15),
-              child: Align(
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _buildAnimatedActionButton(
-                        editAnimationController, controller.canEdit, Icons.edit,
-                        () {
-                      if (controller.canEdit.value) {
-                        controller
-                            .handleEditAction(controller.mealsPressedOnto);
-                      }
-                    }),
-                    const SizedBox(width: 25),
-                    _buildAnimatedActionButton(
-                      deleteAnimationController,
-                      controller.canDelete,
-                      Icons.delete,
-                      () {
-                        if (controller.canDelete.value) {
-                          controller
-                              .handleDeleteAction(controller.mealsPressedOnto);
-                        }
-                      },
-                      color: Colors.red,
-                    ),
-                    const SizedBox(width: 25),
-                    _buildAnimatedCounter(
-                        deleteAnimationController, controller.canDelete, () {},
-                        color: Colors.transparent),
-                    const SizedBox(width: 25),
-                    _buildActionButton(
-                      Icons.check_box_outline_blank,
-                      () {},
-                      isVisible: false,
-                    ),
-                    const SizedBox(width: 25),
-                    _buildActionButton(Icons.add_circle, () {
-                      Get.to(
-                        () => const MealFormPage(),
-                        transition: Transition.rightToLeft,
-                      );
-                    }),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLocationPanel(
-      Campus location, RestaurantsController bController) {
-    return Obx(() {
-      final double screenWidth = MediaQuery.of(context).size.width;
-      final double screenHeight = MediaQuery.of(context).size.height;
-      return GestureDetector(
-        onTap: () {
-          menuController.toggleBlur();
-        },
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8.0),
-          child: SizedBox(
-            height: screenHeight * 0.275,
-            child: Stack(
-              children: [
-                Container(
-                  height: screenHeight * 0.275,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 20.0),
-                  child: Container(
-                    height: screenHeight * 0.25,
-                    decoration: BoxDecoration(
-                      color: bController.evenDarkerBlue,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(5),
-                        child: Stack(
-                          children: [
-                            Image.asset(
-                              location.panelImgPath ?? '',
-                              width: screenWidth,
-                              height: screenHeight * 0.1875,
-                              fit: BoxFit.cover,
-                            ),
-                            if (menuController.isBlurred.value)
-                              Positioned.fill(
-                                child: Stack(
-                                  children: [
-                                    BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 5.0,
-                                        sigmaY: 5.0,
-                                      ),
-                                      child: Container(
-                                        color: Colors.transparent,
-                                      ),
-                                    ),
-                                    Center(
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                            color:
-                                                Colors.black.withOpacity(0.3)),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 50.0),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12.0
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.spaceBetween,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    '${'horario_do_almoco'.tr}:\n${Campus.getSchedule(Campus.getSigla(location.name))[0].substring(11, 16)}' ' ${'as'.tr} ' '${Campus.getSchedule(Campus.getSigla(location.name))[1].substring(11, 16)}',
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontFamily: "Jost",
-                                                      fontSize: 16,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (Campus.getSigla(
-                                                            location.name) ==
-                                                        'gr' ||
-                                                    Campus.getSigla(
-                                                            location.name) ==
-                                                        'pv')
-                                                  Flexible(
-                                                    child: Text(
-                                                      '${'horario_do_jantar'.tr}:\n${Campus.getSchedule(Campus.getSigla(location.name))[2].substring(11, 16)} ${'as'.tr} ${Campus.getSchedule(Campus.getSigla(location.name))[3].substring(11, 16)}',
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontFamily: "Jost",
-                                                        fontSize: 16,
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (!menuController.isBlurred.value)
-                              Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4.0),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.6),
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
-                                      child: Padding(
-                                        padding: EdgeInsets.only(
-                                            bottom: 2.0,
-                                            top: 2.0,
-                                            left: 8.0,
-                                            right: 2.0),
-                                        child: IntrinsicWidth(
-                                          child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                'ver_horarios'.tr,
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontFamily: "Jost",
-                                                ),
-                                              ),
-                                              SizedBox(width: 3),
-                                              Icon(
-                                                size: 20,
-                                                Icons.arrow_drop_down,
-                                                color: Colors.white,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  )),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: screenWidth,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6.0, right: 22.0),
-                    child: Text(
-                      location.name,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Jockey One',
-                        fontSize: 24,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black,
-                            blurRadius: 2,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.topLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 8.0, top: 0.0),
-                    child: IntrinsicWidth(
-                      child: Container(
-                        decoration:
-                            const BoxDecoration(color: Colors.transparent),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(2, 2, 6, 2),
-                          child: Row(
-                            children: [
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  SizedBox(
-                                    width: 25,
-                                    height: 25,
-                                    child: (Campus.isActive(
-                                            Campus.getSigla(location.name)))
-                                        ? Container(
-                                            decoration: BoxDecoration(
-                                              border: Border.all(
-                                                  color: Colors.green),
-                                              borderRadius:
-                                                  BorderRadius.circular(25),
-                                            ),
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                  Container(
-                                    width: 15,
-                                    height: 15,
-                                    decoration: BoxDecoration(
-                                      color: (Campus.isActive(
-                                              Campus.getSigla(location.name)))
-                                          ? Colors.green
-                                          : Colors.red,
-                                      borderRadius: BorderRadius.circular(30),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4.0),
-                                child: Text(
-                                  (Campus.isActive(
-                                          Campus.getSigla(location.name))
-                                      ? 'aberto'.tr
-                                      : 'fechado'.tr),
-                                  style: TextStyle(
-                                    color: (Campus.isActive(
-                                            Campus.getSigla(location.name)))
-                                        ? Colors.green
-                                        : Colors.red,
-                                    fontFamily: 'Jost',
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildAnimatedActionButton(AnimationController animationController,
-      RxBool condition, IconData icon, Function() action,
-      {color = Colors.white, isVisible = true}) {
-    final opacityAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: animationController,
-      curve: Curves.easeInOut,
-    ));
-
-    final offsetAnimation = Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: const Offset(0, 0),
-    ).animate(CurvedAnimation(
-      parent: animationController,
-      curve: Curves.easeInOut,
-    ));
-    return Obx(() {
-      if (condition.value) {
-        animationController.forward();
-      } else {
-        animationController.reverse();
-      }
-      return FadeTransition(
-        opacity: opacityAnimation,
-        child: SlideTransition(
-          position: offsetAnimation,
-          child: SizedBox(
-            width: 45,
-            height: 45,
-            child: FloatingActionButton(
-              elevation: (!isVisible) ? 0 : null,
-              backgroundColor: (!isVisible)
-                  ? Colors.transparent
-                  : menuController.restaurantController.evenDarkerBlue,
-              shape: ContinuousRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                      style: BorderStyle.solid,
-                      color: (!isVisible)
-                          ? Colors.transparent
-                          : menuController.restaurantController.mediumDarkBlue,
-                      width: 4)),
-              onPressed: action,
-              child: Icon(
-                icon,
-                size: 35,
-                color: (!isVisible) ? Colors.transparent : color,
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildAnimatedCounter(AnimationController animationController,
-      RxBool condition, Function() action,
-      {color = Colors.white, isVisible = true}) {
-    final opacityAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: animationController,
-      curve: Curves.easeInOut,
-    ));
-
-    final offsetAnimation = Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: const Offset(0, 0),
-    ).animate(CurvedAnimation(
-      parent: animationController,
-      curve: Curves.easeInOut,
-    ));
-    return Obx(() {
-      if (condition.value) {
-        animationController.forward();
-      } else {
-        animationController.reverse();
-      }
-      return FadeTransition(
-        opacity: opacityAnimation,
-        child: SlideTransition(
-          position: offsetAnimation,
-          child: SizedBox(
-            width: 45,
-            height: 45,
-            child: FloatingActionButton(
-              elevation: (!isVisible) ? 0 : null,
-              backgroundColor: (!isVisible)
-                  ? Colors.transparent
-                  : Colors.amber.withOpacity(0.4),
-              shape: ContinuousRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                      style: BorderStyle.solid,
-                      color: (!isVisible)
-                          ? Colors.transparent
-                          : Colors.amber.withOpacity(0.9),
-                      width: 4)),
-              onPressed: action,
-              child: Text(
-                '${menuController.mealsPressedOnto.length}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontFamily: "Jost",
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildActionButton(IconData icon, Function() action,
-      {color = Colors.white, isVisible = true}) {
-    return SizedBox(
-      width: 45,
-      height: 45,
-      child: FloatingActionButton(
-        elevation: (!isVisible) ? 0 : null,
-        backgroundColor: (!isVisible)
-            ? Colors.transparent
-            : menuController.restaurantController.evenDarkerBlue,
-        shape: ContinuousRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-                style: BorderStyle.solid,
-                color: (!isVisible)
-                    ? Colors.transparent
-                    : menuController.restaurantController.mediumDarkBlue,
-                width: 4)),
-        onPressed: action,
-        child: Icon(
-          icon,
-          size: 35,
-          color: (!isVisible) ? Colors.transparent : color,
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return GetBuilder<menu.MenuController>(
       builder: (controller) {
+        final visiveis = controller.refeicoesVisiveis;
         return Scaffold(
-          backgroundColor: controller.restaurantController.darkBlue,
+          backgroundColor: AppColors.darkBlue(),
           appBar: AppBars.build(
-            title: 'refeicoes'.tr,
+            title: widget.location.name,
             actions: [
               IconButton(
                 tooltip: 'historico_cardapio'.tr,
                 onPressed: () => Get.to(
-                  () => CardapioHistoricoPage(
-                      location: controller.selectedLocation),
+                  () => CardapioHistoricoPage(location: widget.location),
                   transition: Transition.rightToLeft,
                 ),
                 icon: const Icon(Icons.history),
               ),
               CardapioRefreshButton(onPressed: controller.atualizar),
-              IconButton(
-                onPressed: () {
-                  Get.toNamed(Routes.WEB_VIEW, arguments: {
-                    'url':
-                    'https://citsmart.uff.br/citsmart/pages/knowledgeBasePortal/knowledgeBasePortal.load#/knowledge/4060',
-                    'title': 'restaurant'.tr,
-                  });
-                },
-                icon: const Icon(Icons.question_mark),
-              ),
+              AppBars.helpAction(RestauranteHelp.cardapio),
             ],
           ),
-          body: Stack(
+          floatingActionButton: Obx(() {
+            final admin = controller.restaurantController
+                    .googleGroupsController.isAdmin.value ??
+                false;
+            if (!admin || controller.mealsPressedOnto.isNotEmpty) {
+              return const SizedBox.shrink();
+            }
+            return FloatingActionButton.extended(
+              backgroundColor: AppColors.mediumBlue(),
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: Text('nova_refeicao'.tr),
+              onPressed: () => Get.to(() => const MealFormPage(),
+                  transition: Transition.rightToLeft),
+            );
+          }),
+          bottomNavigationBar: Obx(() => controller.mealsPressedOnto.isEmpty
+              ? const SizedBox.shrink()
+              : _BarraSelecao(controller: controller)),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              Column(
-                children: [
-                  _buildLocationPanel(controller.selectedLocation,
-                      controller.restaurantController),
-                  //const SizedBox(height: 10),
-                  Expanded (
-                    child: MenuWidget(
-                      campus: controller.selectedLocation.name,
+              _CabecalhoRu(campus: widget.location),
+              if (controller.isAdmin) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(Icons.touch_app_outlined,
+                        size: 16, color: AppColors.lightBlue()),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('dica_admin_cardapio'.tr,
+                          style: CardapioUi.secundario),
                     ),
-                  ),
-                  //const SizedBox(height: 15),
-                ],
-              ),
-              (controller.restaurantController.isAdminModeEnabled() ?? false)
-                  ? Align(
-                      alignment: Alignment.bottomCenter,
-                      child: _buildBottomBar(context, controller),
-                    )
-                  : const SizedBox.shrink(),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              if (controller.carregando && visiveis.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 48),
+                  child: Center(child: ResponsiveUffLogo(height: 40)),
+                )
+              else if (visiveis.isEmpty)
+                CardapioMensagem(
+                  icone: Icons.restaurant_menu_rounded,
+                  texto: 'nenhuma_refeicao_disponivel_refeitorio'.tr,
+                )
+              else
+                ..._porDia(controller, visiveis),
             ],
           ),
-          // floatingActionButton: FloatingActionButton(
-          //   tooltip: 'pagar_restaurante',
-          //   splashColor: Colors.white,
-          //   backgroundColor: controller.restaurantController.evenDarkerBlue,
-          //   onPressed: () {
-          //     Get.toNamed(
-          //       Routes.PAY_RESTAURANT,
-          //     );
-          //   },
-          //   child: SvgPicture.asset(
-          //     'assets/images/qr-code.svg',
-          //     width: 28,
-          //     height: 28,
-          //     color: Colors.white,
-          //     semanticsLabel: 'pagar_restaurante',
-          //   ),
-          // ),
-          floatingActionButtonLocation:
-              FloatingActionButtonLocation.centerFloat,
         );
       },
+    );
+  }
+
+  List<Widget> _porDia(menu.MenuController c, List<MealModel> meals) {
+    final widgets = <Widget>[];
+    String? diaAtual;
+    for (final meal in meals) {
+      final d = meal.dataHora;
+      final dia = '${d.year}-${d.month}-${d.day}';
+      if (dia != diaAtual) {
+        diaAtual = dia;
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 10),
+          child: Text(
+            CardapioUi.tituloDoDia(d),
+            style: TextStyle(
+              color: AppColors.lightBlue(),
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ));
+      }
+      widgets.add(Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: _RefeicaoCard(controller: c, meal: meal),
+      ));
+    }
+    return widgets;
+  }
+}
+
+class _CabecalhoRu extends StatelessWidget {
+  final Campus campus;
+  const _CabecalhoRu({required this.campus});
+
+  @override
+  Widget build(BuildContext context) {
+    final sigla = Campus.getSigla(campus.name);
+    final schedule = Campus.getSchedule(sigla);
+    String? faixa(int inicio, int fim) =>
+        schedule[inicio] == 'null' || schedule[fim] == 'null'
+            ? null
+            : '${schedule[inicio].substring(11, 16)} ${'as'.tr} '
+                '${schedule[fim].substring(11, 16)}';
+    final almoco = faixa(0, 1);
+    final jantar = faixa(2, 3);
+
+    return CardapioCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(CardapioUi.raio)),
+            child: Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 7,
+                  child: Image.asset(
+                    campus.panelImgPath ?? '',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                        color: campus.colorId.color.withValues(alpha: 0.3)),
+                  ),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.65),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: CardapioStatusChip(aberto: Campus.isActive(sigla)),
+                ),
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 10,
+                  child: Text(
+                    campus.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 8,
+              children: [
+                if (almoco != null)
+                  _Horario(
+                      icone: Icons.wb_sunny_outlined,
+                      titulo: 'almoco'.tr,
+                      faixa: almoco),
+                if (jantar != null)
+                  _Horario(
+                      icone: Icons.nightlight_outlined,
+                      titulo: 'jantar'.tr,
+                      faixa: jantar),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Horario extends StatelessWidget {
+  final IconData icone;
+  final String titulo;
+  final String faixa;
+
+  const _Horario(
+      {required this.icone, required this.titulo, required this.faixa});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icone, size: 18, color: AppColors.lightBlue()),
+        const SizedBox(width: 6),
+        Text('$titulo ', style: CardapioUi.secundario),
+        Text(faixa,
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+}
+
+class _RefeicaoCard extends StatelessWidget {
+  final menu.MenuController controller;
+  final MealModel meal;
+
+  const _RefeicaoCard({required this.controller, required this.meal});
+
+  void _abrirDetalhes() => Get.to(() => DetailsPage(meal: meal),
+      transition: Transition.rightToLeft);
+
+  @override
+  Widget build(BuildContext context) {
+    final d = meal.dataHora;
+    final hora =
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+    final card = Obx(() {
+      final selecionado = controller.estaSelecionada(meal);
+      final modoSelecao = controller.mealsPressedOnto.isNotEmpty;
+      return CardapioCard(
+        cor: Campus.getColor(meal.campus ?? ''),
+        selecionado: selecionado,
+        onTap: modoSelecao
+            ? () => controller.alternarSelecao(meal)
+            : _abrirDetalhes,
+        onLongPress: () => controller.alternarSelecao(meal),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(CardapioUi.iconeDoTurno(d),
+                    color: AppColors.lightBlue(), size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${CardapioUi.turno(d)} · $hora',
+                      style: CardapioUi.titulo),
+                ),
+                if (selecionado)
+                  const Icon(Icons.check_circle_rounded, color: Colors.amber)
+                else
+                  TextButton.icon(
+                    onPressed: _abrirDetalhes,
+                    icon: const Icon(Icons.image_outlined, size: 18),
+                    label: Text('ver_cartaz'.tr),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.lightBlue(),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _Item('prato_principal'.tr, meal.main, meal.mainIngr),
+            _Item('guarnicao'.tr, meal.garnish, meal.garnishIngr),
+            _Item('acompanhamento'.tr, meal.side, meal.sideIngr),
+            _Item('salada_1'.tr, meal.salad1),
+            _Item('salada_2'.tr, meal.salad2),
+            _Item('sobremesa'.tr, meal.dessert),
+            if ((meal.observ ?? '').trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline,
+                        size: 16, color: Colors.amber.shade300),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        meal.observ!.trim(),
+                        style: TextStyle(
+                            color: Colors.amber.shade100, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    });
+
+    if (!controller.isAdmin) return card;
+
+    // Nutricionista: deslizar para a esquerda exclui (com confirmação). O
+    // cartão some quando o cardápio for relido, não antes.
+    return Dismissible(
+      key: ValueKey('${meal.campus}-${meal.date}-${meal.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        decoration: BoxDecoration(
+          color: Colors.red.shade700,
+          borderRadius: BorderRadius.circular(CardapioUi.raio),
+        ),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      ),
+      confirmDismiss: (_) async {
+        if (await controller.confirmarExclusao()) {
+          await controller.removeMeals([meal]);
+          controller.clear();
+        }
+        return false;
+      },
+      child: card,
+    );
+  }
+}
+
+class _Item extends StatelessWidget {
+  final String rotulo;
+  final String? prato;
+  final String? ingredientes;
+
+  const _Item(this.rotulo, this.prato, [this.ingredientes]);
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = (prato ?? '').trim();
+    if (texto.isEmpty || texto == '-') return const SizedBox.shrink();
+    final ingr = (ingredientes ?? '').trim();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            rotulo.toUpperCase(),
+            style: TextStyle(
+              color: AppColors.lightBlue().withValues(alpha: 0.8),
+              fontSize: 11,
+              letterSpacing: 0.6,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            texto,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (ingr.isNotEmpty && ingr != '-')
+            Text(ingr, style: CardapioUi.secundario),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarraSelecao extends StatelessWidget {
+  final menu.MenuController controller;
+  const _BarraSelecao({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: AppColors.darkBlue(),
+          border: Border(
+              top: BorderSide(color: Colors.white.withValues(alpha: 0.12))),
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'limpar_selecao'.tr,
+              onPressed: controller.clear,
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+            Expanded(
+              child: Text(
+                'refeicoes_selecionadas'.trParams(
+                    {'count': '${controller.mealsPressedOnto.length}'}),
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Obx(() => TextButton.icon(
+                  onPressed: controller.canEdit.value
+                      ? () => controller
+                          .handleEditAction(controller.mealsPressedOnto)
+                      : null,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text('editar'.tr),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.amber.shade300,
+                    disabledForegroundColor:
+                        Colors.white.withValues(alpha: 0.3),
+                  ),
+                )),
+            TextButton.icon(
+              onPressed: () =>
+                  controller.handleDeleteAction(controller.mealsPressedOnto),
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text('excluir'.tr),
+              style:
+                  TextButton.styleFrom(foregroundColor: Colors.red.shade300),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

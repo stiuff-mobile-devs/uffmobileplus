@@ -40,6 +40,7 @@ class HomePageController extends GetxController {
   late RestaurantModulesController _restaurantModulesController;
   late CardapioService _cardapioService;
   Worker? _cardapioWorker;
+  Worker? _favoritoWorker;
 
   RxBool isLoading = false.obs;
 
@@ -309,6 +310,12 @@ class HomePageController extends GetxController {
   Future<void> _loadCampusMeals() async {
     _cardapioWorker ??= ever(
       _cardapioService.documento,
+      (_) => _atualizarCardDoRestaurante(),
+    );
+    // Troca de RU favorito na tela do cardápio: o documento já tem todos os
+    // RUs, então só redesenha o card (sem leitura).
+    _favoritoWorker ??= ever(
+      _cardapioService.ruFavorito,
       (_) => _atualizarCardDoRestaurante(),
     );
     try {
@@ -736,6 +743,7 @@ class HomePageController extends GetxController {
   void onClose() {
     _servicesWorker.dispose();
     _cardapioWorker?.dispose();
+    _favoritoWorker?.dispose();
     super.onClose();
   }
 }

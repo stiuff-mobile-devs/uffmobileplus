@@ -870,5 +870,18 @@
   "alterando_refeicoes": "Cambiando @count comida(s):",
   "pratos": "Platos",
   "revisar_e_publicar": "Revisar y publicar",
-  "sera_publicado_em": "Aparecerá en @count comida(s):"
+  "sera_publicado_em": "Aparecerá en @count comida(s):",
+  "compartilhar": "Compartir",
+  "compartilhar_cardapio_texto": "¡Mira el menú del comedor de la UFF! Descarga UFF Mobile Plus (Android e iOS) para ver más.",
+  "nao_foi_possivel_compartilhar": "No se pudo compartir el menú",
+  "nao_foi_possivel_gerar_cartaz": "No se pudo generar el cartel de esta comida. Inténtalo de nuevo en unos instantes.",
+  "dica_zoom_cartaz": "Usa dos dedos para acercar.",
+  "cardapio_do": "Menú del",
+  "cardapio_sujeito_alteracoes": "Menú sujeto a cambios.",
+  "ver_cartaz": "Ver cartel",
+  "nova_refeicao": "Nueva comida",
+  "refeicoes_selecionadas": "@count seleccionada(s)",
+  "limpar_selecao": "Limpiar selección",
+  "dica_admin_cardapio": "Mantén pulsado para seleccionar. Desliza a la izquierda para eliminar.",
+  "amanha": "Mañana"
 }

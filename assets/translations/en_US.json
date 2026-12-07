@@ -870,5 +870,18 @@
   "alterando_refeicoes": "Changing @count meal(s):",
   "pratos": "Dishes",
   "revisar_e_publicar": "Review and publish",
-  "sera_publicado_em": "Will appear in @count meal(s):"
+  "sera_publicado_em": "Will appear in @count meal(s):",
+  "compartilhar": "Share",
+  "compartilhar_cardapio_texto": "Check out the UFF university restaurant menu! Get UFF Mobile Plus (Android and iOS) to see more.",
+  "nao_foi_possivel_compartilhar": "Couldn't share the menu",
+  "nao_foi_possivel_gerar_cartaz": "Couldn't create the poster for this meal. Try again in a moment.",
+  "dica_zoom_cartaz": "Use two fingers to zoom in.",
+  "cardapio_do": "Menu for",
+  "cardapio_sujeito_alteracoes": "Menu subject to change.",
+  "ver_cartaz": "View poster",
+  "nova_refeicao": "New meal",
+  "refeicoes_selecionadas": "@count selected",
+  "limpar_selecao": "Clear selection",
+  "dica_admin_cardapio": "Touch and hold to select. Swipe left to delete.",
+  "amanha": "Tomorrow"
 }

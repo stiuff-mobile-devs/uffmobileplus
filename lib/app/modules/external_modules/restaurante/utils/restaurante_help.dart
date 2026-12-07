@@ -9,4 +9,9 @@ class RestauranteHelp {
 
   /// Tela inicial do Restaurante (lista de submódulos).
   static const String? modulos = null;
+
+  /// Cardápio (lista de RUs, refeições, formulário). Mesma página da base de
+  /// conhecimento que as telas do cardápio já abriam.
+  static const String? cardapio =
+      'https://citsmart.uff.br/citsmart/pages/knowledgeBasePortal/knowledgeBasePortal.load#/knowledge/4060';
 }

@@ -870,5 +870,18 @@
   "alterando_refeicoes": "Modification de @count repas :",
   "pratos": "Plats",
   "revisar_e_publicar": "Vérifier et publier",
-  "sera_publicado_em": "Apparaîtra dans @count repas :"
+  "sera_publicado_em": "Apparaîtra dans @count repas :",
+  "compartilhar": "Partager",
+  "compartilhar_cardapio_texto": "Découvrez le menu du restaurant universitaire de l'UFF ! Téléchargez UFF Mobile Plus (Android et iOS) pour en voir plus.",
+  "nao_foi_possivel_compartilhar": "Impossible de partager le menu",
+  "nao_foi_possivel_gerar_cartaz": "Impossible de créer l'affiche de ce repas. Réessayez dans un instant.",
+  "dica_zoom_cartaz": "Utilisez deux doigts pour zoomer.",
+  "cardapio_do": "Menu du",
+  "cardapio_sujeito_alteracoes": "Menu sujet à modifications.",
+  "ver_cartaz": "Voir l'affiche",
+  "nova_refeicao": "Nouveau repas",
+  "refeicoes_selecionadas": "@count sélectionné(s)",
+  "limpar_selecao": "Effacer la sélection",
+  "dica_admin_cardapio": "Appuyez longuement pour sélectionner. Balayez vers la gauche pour supprimer.",
+  "amanha": "Demain"
 }

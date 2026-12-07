@@ -99,11 +99,28 @@ class CardapioService extends GetxService {
     }
   }
 
-  /// Sigla do RU favorito, ou `null` se não foi escolhido.
-  Future<String?> siglaFavorita() async {
+  /// Nome do RU favorito (ex.: "Gragoatá"), ou `null`. A Home escuta para
+  /// atualizar o card quando ele muda (sem a tela de RUs conhecer a Home).
+  final RxnString ruFavorito = RxnString();
+
+  /// Lê o RU favorito salvo e atualiza [ruFavorito].
+  Future<String?> nomeFavorito() async {
     final prefs = await SharedPreferences.getInstance();
     final nome = prefs.getString(chaveRuFavorito);
-    if (nome == null || nome.isEmpty) return null;
+    ruFavorito.value = (nome == null || nome.isEmpty) ? null : nome;
+    return ruFavorito.value;
+  }
+
+  Future<void> definirFavorito(String nome) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(chaveRuFavorito, nome);
+    ruFavorito.value = nome;
+  }
+
+  /// Sigla do RU favorito, ou `null` se não foi escolhido.
+  Future<String?> siglaFavorita() async {
+    final nome = await nomeFavorito();
+    if (nome == null) return null;
     final sigla = Campus.getSigla(nome);
     return sigla.isEmpty ? null : sigla;
   }

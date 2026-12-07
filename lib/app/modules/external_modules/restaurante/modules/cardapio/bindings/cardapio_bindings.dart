@@ -47,7 +47,6 @@ class CardapioBindings implements Bindings {
 
     Get.put<RestaurantsController>(RestaurantsController());
     Get.put<MenuController>(MenuController());
-    Get.put<MenuListController>(MenuListController());
     Get.put<MealFormController>(MealFormController());
     Get.put<DetailsController>(DetailsController());
 
