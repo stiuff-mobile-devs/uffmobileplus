@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Warte eine Minute, um erneut zu aktualisieren",
   "historico_cardapio": "Letzte Tage",
   "historico_cardapio_desc": "Mahlzeiten von @ru der letzten @days Tage, die bereits auf diesem Gerät geladen wurden.",
-  "historico_cardapio_vazio": "Auf diesem Gerät sind noch keine früheren Mahlzeiten gespeichert."
+  "historico_cardapio_vazio": "Auf diesem Gerät sind noch keine früheren Mahlzeiten gespeichert.",
+  "verificando_permissao": "Berechtigung wird geprüft…",
+  "sem_permissao_cardapio_titulo": "Du darfst den Speiseplan nicht veröffentlichen",
+  "msg_sem_permissao_cardapio": "Nur Mitglieder der Speiseplan-Gruppe können veröffentlichen. Wenn du Zugriff haben solltest, lass dich zur Gruppe hinzufügen und melde dich erneut mit Google an."
 }

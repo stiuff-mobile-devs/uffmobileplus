@@ -1,0 +1,5 @@
+# A raiz ignora firebase.json/.firebaserc (configuração do FlutterFire).
+# Aqui eles são a configuração de deploy do cardapioru e não têm segredo.
+!firebase.json
+!.firebaserc
+.firebase/

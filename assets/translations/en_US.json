@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Wait a minute to refresh again",
   "historico_cardapio": "Past days",
   "historico_cardapio_desc": "@ru meals from the last @days days already loaded on this device.",
-  "historico_cardapio_vazio": "No past meals saved on this device yet."
+  "historico_cardapio_vazio": "No past meals saved on this device yet.",
+  "verificando_permissao": "Checking permission…",
+  "sem_permissao_cardapio_titulo": "You are not allowed to publish the menu",
+  "msg_sem_permissao_cardapio": "Only nutritionists in the menu group can publish. If you should have access, ask to be added to the group and sign in with Google again."
 }

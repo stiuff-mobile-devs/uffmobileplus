@@ -61,7 +61,7 @@ class GoogleService {
       );
 
       if (response.statusCode == 200) {
-        debugPrint(response.body);
+        // Não imprimir o corpo: é a lista de e-mails do grupo.
         final jsonData = json.decode(response.body);
         //debugPrint("Membros do grupo $groupEmail obtidos com sucesso:");
         final List<dynamic> members = jsonData['members'] as List;

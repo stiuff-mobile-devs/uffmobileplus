@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Regras do Firestore do cardápio (projeto cardapioru-ddc0d).
+//
+// - Qualquer pessoa lê o cardápio (o app do aluno lê sem login no Firebase).
+// - Só nutricionistas escrevem: quem tem o custom claim `cardapio_admin`,
+//   gravado pela Cloud Function `syncCardapioClaims` a partir do grupo Google
+//   administradores-cardapio.proaes@id.uff.br.
+// - Tudo o que não estiver listado aqui fica bloqueado.
+//
+// ANTES DE PUBLICAR:
+// 1. A função `syncCardapioClaims` precisa estar publicada.
+// 2. A versão do app que sincroniza o claim precisa estar nas lojas e as
+//    nutricionistas precisam ter atualizado (versões antigas gravam sem claim
+//    e seriam bloqueadas).
+// 3. Confira no console se o projeto tem outras coleções além de `meals` e
+//    `cardapio`: elas passariam a ser bloqueadas.
+// 4. Teste no Rules Playground do console (ver README.md).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isNutricionista() {
+      return request.auth != null
+        && request.auth.token.cardapio_admin == true;
+    }
+
+    // Histórico/auditoria: 1 documento por refeição. Lido pelas versões
+    // antigas do app; recebe a escrita dupla da versão nova.
+    match /meals/{mealId} {
+      allow read: if true;
+      allow create, update: if isNutricionista();
+      // O app nunca apaga (excluir = open: 0).
+      allow delete: if false;
+    }
+
+    // Cardápio publicado (documento único com todos os RUs).
+    match /cardapio/refeicoes {
+      allow read: if true;
+      allow write: if isNutricionista();
+    }
+
+    // Sugestões do formulário: só nutricionistas.
+    match /cardapio/sugestoes {
+      allow read, write: if isNutricionista();
+    }
+  }
+}

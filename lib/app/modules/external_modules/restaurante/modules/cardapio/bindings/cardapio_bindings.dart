@@ -8,6 +8,7 @@ import 'package:uffmobileplus/app/modules/internal_modules/user/controller/user_
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/google_groups_controller.dart';
 
 import '../data/repository/restaurant_repository.dart';
+import '../services/cardapio_claims_service.dart';
 import '../services/cardapio_service.dart';
 
 /// Só a camada de dados do cardápio (repositório + [CardapioService]). É o que
@@ -39,6 +40,10 @@ class CardapioBindings implements Bindings {
     }
 
     CardapioServiceBindings().dependencies();
+    if (!Get.isRegistered<CardapioClaimsService>()) {
+      Get.lazyPut<CardapioClaimsService>(() => CardapioClaimsService(),
+          fenix: true);
+    }
 
     Get.put<RestaurantsController>(RestaurantsController());
     Get.put<MenuController>(MenuController());

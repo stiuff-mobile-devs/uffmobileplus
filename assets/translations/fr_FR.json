@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Attendez une minute pour actualiser à nouveau",
   "historico_cardapio": "Derniers jours",
   "historico_cardapio_desc": "Repas de @ru des @days derniers jours déjà chargés sur cet appareil.",
-  "historico_cardapio_vazio": "Aucun repas précédent enregistré sur cet appareil pour l'instant."
+  "historico_cardapio_vazio": "Aucun repas précédent enregistré sur cet appareil pour l'instant.",
+  "verificando_permissao": "Vérification de l'autorisation…",
+  "sem_permissao_cardapio_titulo": "Vous n'êtes pas autorisé(e) à publier le menu",
+  "msg_sem_permissao_cardapio": "Seuls les nutritionnistes du groupe du menu peuvent publier. Si vous devriez avoir accès, demandez à être ajouté(e) au groupe et reconnectez-vous avec Google."
 }

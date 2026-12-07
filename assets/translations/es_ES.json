@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Espera un minuto para actualizar de nuevo",
   "historico_cardapio": "Últimos días",
   "historico_cardapio_desc": "Comidas de @ru de los últimos @days días ya cargadas en este dispositivo.",
-  "historico_cardapio_vazio": "Aún no hay comidas anteriores guardadas en este dispositivo."
+  "historico_cardapio_vazio": "Aún no hay comidas anteriores guardadas en este dispositivo.",
+  "verificando_permissao": "Verificando permiso…",
+  "sem_permissao_cardapio_titulo": "No tienes permiso para publicar el menú",
+  "msg_sem_permissao_cardapio": "Solo el equipo de nutrición del grupo del menú puede publicar. Si deberías tener acceso, pide que te incluyan en el grupo y vuelve a iniciar sesión con Google."
 }

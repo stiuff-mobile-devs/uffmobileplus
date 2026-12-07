@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Attendi un minuto per aggiornare di nuovo",
   "historico_cardapio": "Ultimi giorni",
   "historico_cardapio_desc": "Pasti di @ru degli ultimi @days giorni già caricati su questo dispositivo.",
-  "historico_cardapio_vazio": "Non ci sono ancora pasti precedenti salvati su questo dispositivo."
+  "historico_cardapio_vazio": "Non ci sono ancora pasti precedenti salvati su questo dispositivo.",
+  "verificando_permissao": "Verifica dell'autorizzazione…",
+  "sem_permissao_cardapio_titulo": "Non hai il permesso di pubblicare il menù",
+  "msg_sem_permissao_cardapio": "Solo i nutrizionisti del gruppo del menù possono pubblicare. Se dovresti avere accesso, chiedi l'inserimento nel gruppo e accedi di nuovo con Google."
 }

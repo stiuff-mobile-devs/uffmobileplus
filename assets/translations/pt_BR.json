@@ -841,5 +841,8 @@
   "aguarde_para_atualizar": "Aguarde um minuto para atualizar de novo",
   "historico_cardapio": "Últimos dias",
   "historico_cardapio_desc": "Refeições de @ru dos últimos @days dias que já foram carregadas neste aparelho.",
-  "historico_cardapio_vazio": "Ainda não há refeições anteriores salvas neste aparelho."
+  "historico_cardapio_vazio": "Ainda não há refeições anteriores salvas neste aparelho.",
+  "verificando_permissao": "Verificando permissão…",
+  "sem_permissao_cardapio_titulo": "Você não tem permissão para publicar o cardápio",
+  "msg_sem_permissao_cardapio": "Só nutricionistas do grupo do cardápio podem publicar. Se você deveria ter acesso, peça a inclusão no grupo e entre de novo com o Google."
 }

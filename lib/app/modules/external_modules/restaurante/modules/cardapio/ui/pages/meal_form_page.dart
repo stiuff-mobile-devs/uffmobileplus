@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import '../../../../../../../routes/app_routes.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
+import '../../controller/google_groups_controller.dart';
 import '../../controller/restaurants_controller.dart';
 import '../../data/models/meal_model.dart';
 import '../widgets/meal_form_widget.dart';
@@ -17,8 +19,25 @@ class MealFormPage extends StatefulWidget {
 
 class _MealFormPageState extends State<MealFormPage> {
   @override
-  void dispose() {
-    super.dispose();
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _confirmarPermissao());
+  }
+
+  /// Toda abertura do formulário refaz a verificação de nutricionista no
+  /// servidor: quem saiu do grupo Google perde o acesso aqui.
+  Future<void> _confirmarPermissao() async {
+    AppPopups.showLoading('verificando_permissao'.tr);
+    final ok =
+        await Get.find<CardapioGoogleGroupsController>().confirmarParaPublicar();
+    AppPopups.hideLoading();
+    if (!ok && mounted) {
+      Get.back();
+      AppPopups.error(
+        'msg_sem_permissao_cardapio'.tr,
+        title: 'sem_permissao_cardapio_titulo'.tr,
+      );
+    }
   }
 
   @override
