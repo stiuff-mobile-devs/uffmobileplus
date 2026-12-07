@@ -1,72 +1,43 @@
-import 'package:flutter/cupertino.dart';
+import '../models/cardapio_documento.dart';
 import '../models/meal_model.dart';
-import '../models/user_meal_model.dart';
-import '../provider/restaurant_provider.dart';
+import '../provider/cardapio_cache_provider.dart';
+import '../provider/meal_resource.dart';
 
+/// Junta o Firestore ([MealResource]) e o cache local
+/// ([CardapioCacheProvider]). Os erros sobem para o `CardapioService`, que
+/// decide o que mostrar.
 class RestaurantRepository {
-  RestaurantProvider? restaurantProvider;
+  final MealResource _remoto;
+  final CardapioCacheProvider _local;
 
-  RestaurantRepository() {
-    restaurantProvider = RestaurantProvider();
-    // var auth = Get.find<Auth>();
-    // if (auth.client != null) {
-    //   restaurantProvider = RestaurantProvider();
-    // }
-  }
+  RestaurantRepository({MealResource? remoto, CardapioCacheProvider? local})
+      : _remoto = remoto ?? MealResource(),
+        _local = local ?? CardapioCacheProvider();
 
-  Future createMeal(MealModel meal) async {
-    var response = await _exec(() => restaurantProvider!.createMeal(meal));
-    return response;
-  }
+  Future<({CardapioDocumento documento, bool legado})> buscarNoServidor() =>
+      _remoto.buscar();
 
-  Future updateMeal(MealModel meal) async {
-    var response = await _exec(() => restaurantProvider!.updateMeal(meal));
-    return response;
-  }
+  Future<void> gravar({
+    List<MealModel> criar = const [],
+    List<MealModel> fechar = const [],
+    List<({String sigla, String chave})> remover = const [],
+    required CardapioDocumento atual,
+    required bool legado,
+  }) =>
+      _remoto.gravar(
+        criar: criar,
+        fechar: fechar,
+        remover: remover,
+        atual: atual,
+        legado: legado,
+      );
 
-  Future<List<MealModel>?> getMealsByCampus(String campus) async {
-    var response =
-        await _exec(() => restaurantProvider!.getMealsByCampus(campus));
-    return response;
-  }
+  Future<CardapioCache?> lerCache() => _local.lerCache();
 
-  // Future confirm(MealModel meal) async {
-  //   var response = await _exec(() => restaurantProvider!.confirm(meal));
-  //   return response;
-  // }
-  //
-  // Future unconfirm(MealModel meal) async {
-  //   var response = await _exec(() => restaurantProvider!.unconfirm(meal));
-  //   return response;
-  // }
+  Future<void> salvarCache(CardapioCache cache) => _local.salvarCache(cache);
 
-  Future<UserMealModel?> getMealAccepted(MealModel givenMeal) async {
-    var response =
-        await _exec(() => restaurantProvider!.getMealAccepted(givenMeal));
-    return response;
-  }
+  Future<CardapioDocumento> lerHistorico() => _local.lerHistorico();
 
-  Future<List<UserMealModel>?> getMealsAccepted() async {
-    var response = await _exec(() => restaurantProvider!.getMealsAccepted());
-    return response;
-  }
-
-  // Future<StatisticsModel?> getStatistics(DateTime? date) async {
-  //   var response = await _exec(() => restaurantProvider!.getStatistics(date));
-  //   return response;
-  // }
-
-  Future<T?> _exec<T>(Future<T?> Function() f) async {
-    if (restaurantProvider == null) {
-      debugPrint("RestaurantProvider is null");
-      return null;
-    }
-    try {
-      return await f();
-    } catch (e) {
-      debugPrint("Algum problema ocorreu");
-      debugPrint(e.toString());
-    }
-    return null;
-  }
+  Future<void> salvarHistorico(CardapioDocumento historico) =>
+      _local.salvarHistorico(historico);
 }

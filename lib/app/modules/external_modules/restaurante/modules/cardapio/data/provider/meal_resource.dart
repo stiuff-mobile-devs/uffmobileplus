@@ -1,275 +1,140 @@
-import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
-import 'package:http/http.dart' as http;
 import 'package:uffmobileplus/app/data/services/external_modules_services.dart';
-import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/provider/restaurant_api.dart';
+
+import '../models/cardapio_documento.dart';
 import '../models/meal_model.dart';
-import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
+/// Acesso ao Firestore do cardápio (app `cardapio`, projeto cardapioru).
+///
+/// - `cardapio/refeicoes`: documento único com hoje e o futuro de todos os
+///   RUs. É o que o app lê (1 leitura).
+/// - `meals`: 1 documento por refeição. Continua recebendo toda publicação
+///   (escrita dupla): é o histórico/auditoria e o que as versões antigas do
+///   app leem.
 class MealResource {
-  final ExternalModulesServices _menuService = Get.find<ExternalModulesServices>();
-  final FirebaseFirestore _firestore = FirebaseFirestore.instanceFor(
-    app: Firebase.app("cardapio")
-  );
-  final fb.FirebaseAuth _cardapioAuth = fb.FirebaseAuth.instanceFor(
-    app: Firebase.app("cardapio"),
-  );
-  late String? accessToken;
+  final FirebaseFirestore _firestore =
+      FirebaseFirestore.instanceFor(app: Firebase.app("cardapio"));
+  final fb.FirebaseAuth _cardapioAuth =
+      fb.FirebaseAuth.instanceFor(app: Firebase.app("cardapio"));
 
-  MealResource();
+  DocumentReference<Map<String, dynamic>> get _documento =>
+      _firestore.collection('cardapio').doc('refeicoes');
 
-  String? _getLoggedGoogleEmail() {
+  CollectionReference<Map<String, dynamic>> get _meals =>
+      _firestore.collection('meals');
+
+  String? _emailGoogle() {
     final cardapioEmail = _cardapioAuth.currentUser?.email?.trim();
     if (cardapioEmail != null && cardapioEmail.isNotEmpty) {
       return cardapioEmail;
     }
-
-    final serviceEmail = _menuService.getUserEmailGoogle()?.trim();
-    if (serviceEmail != null && serviceEmail.isNotEmpty) {
-      return serviceEmail;
+    if (Get.isRegistered<ExternalModulesServices>()) {
+      final serviceEmail =
+          Get.find<ExternalModulesServices>().getUserEmailGoogle()?.trim();
+      if (serviceEmail != null && serviceEmail.isNotEmpty) return serviceEmail;
     }
-
     return null;
   }
 
-  Future<List<MealModel>?> getMealsByCampus(String campus) async {
-    accessToken = await _menuService.getAccessToken();
-    final Uri url = _buildUrl("${RestaurantAPI.path}/meals/active/campus=$campus");
-
-    try {
-      // final response = await http.get(
-      //   url,
-      //   headers: {'Authorization': 'Bearer $accessToken'},
-      // );
-      // return _processGetResponse(response);
-      return await _getMealsByCampusOnFirestore(campus);
-    } catch (e, s) {
-      _logError('getMealsByCampus', e);
-      if (e.toString() == 'Null check operator used on a null value') {
-        rethrow;
-      }
-      CrashReporter.recordError(e, s, reason: 'carregar cardápio do restaurante');
-    }
-
-    return null;
-  }
-
-  Future<List<MealModel>?> _getMealsByCampusOnFirestore(String campus) async {
-    final querySnapshot = await _firestore
-        .collection('meals')
-        .where('campus', isEqualTo: campus)
-        .get();
-
-    return querySnapshot.docs
-        .map((doc) => MealModel.fromJson(doc.data(), doc.id))
-        .toList();
-  }
-
-  Future<int> createMeal(MealModel meal) async {
-    final Uri url = _buildUrl("${RestaurantAPI.path}/meals");
-    //accessToken = await _menuService.getAccessToken();
-
-     try {
-    //   final response = await http.post(
-    //     url,
-    //     body: jsonEncode(meal.toJson()),
-    //     headers: {'Authorization': 'Bearer $accessToken'},
-    //   );
-
-      await _createMealOnFirestore(meal);
-      return 201;
-      // return _processWriteResponse(response, "Refeição criada com sucesso.");
-    } catch (e, s) {
-      _logError('createMeal', e);
-      if (e.toString() == 'Null check operator used on a null value') {
-        rethrow;
-      }
-      CrashReporter.recordError(e, s, reason: 'criar refeição no cardápio');
-    }
-
-    return 0;
-  }
-
-  Future<void> _createMealOnFirestore(MealModel meal) async {
-    try {
-      meal.createdBy = _getLoggedGoogleEmail();
-      await _firestore.collection("meals").add(meal.toJson());
-    } catch (e) {
-      _logError('error on createMeal on Firebase', e);
-      rethrow;
-    }
-  }
-
-  Future<int> updateMeal(MealModel meal) async {
-    final Uri url = _buildUrl("${RestaurantAPI.path}/meals/${meal.id}");
-    //accessToken = await _menuService.getAccessToken();
-
-    try {
-      // final response = await httpService.put(
-      //   url,
-      //   body: jsonEncode(meal.toJson()),
-      //   headers: jsonHeaders,
-      // );
-      // final response = await http.put(
-      //   url,
-      //   body: jsonEncode(meal.toJson()),
-      //   headers: {'Authorization': 'Bearer $accessToken'},
-      // );
-      await _updateMealOnFirestore(meal);
-      return _processWriteResponse(
-        200,
-        "Refeição atualizada com sucesso.",
+  /// Busca o cardápio no **servidor** (nunca no cache do Firestore: sem
+  /// internet, lança e o app continua com o cache próprio, tentando de novo
+  /// na próxima abertura).
+  ///
+  /// Enquanto `cardapio/refeicoes` não existir, lê de `meals` só as
+  /// refeições de hoje em diante (`legado: true`). O campo `date` é texto
+  /// (`2026-12-08 11:15:00.000`), então a comparação por texto funciona.
+  Future<({CardapioDocumento documento, bool legado})> buscar() async {
+    const servidor = GetOptions(source: Source.server);
+    final snapshot = await _documento.get(servidor);
+    if (snapshot.exists) {
+      return (
+        documento: CardapioDocumento.fromMap(snapshot.data()),
+        legado: false,
       );
-      // return _processWriteResponse(
-      //   response,
-      //   "Refeição atualizada com sucesso.",
-      // );
-    } catch (e, s) {
-      _logError('updateMeal', e);
-      if (e.toString() == 'Null check operator used on a null value') {
-        rethrow;
+    }
+
+    final hoje = CardapioChave.dia(DateTime.now());
+    final query = await _meals
+        .where('date', isGreaterThanOrEqualTo: hoje)
+        .get(servidor);
+    final meals =
+        query.docs.map((doc) => MealModel.fromJson(doc.data(), doc.id)).toList();
+    return (documento: CardapioDocumento.fromMeals(meals), legado: true);
+  }
+
+  /// Grava tudo numa operação só (`WriteBatch`): ou tudo é salvo, ou nada.
+  ///
+  /// - [criar]: refeições novas (com `campus` e `date`). Cada uma vira um
+  ///   documento novo em `meals` e uma entrada em `cardapio/refeicoes`. Sem
+  ///   `createdBy`, recebe o e-mail de quem grava; com `createdBy` (edição),
+  ///   recebe o e-mail em `updatedBy`.
+  /// - [fechar]: documentos de `meals` (pelo `id`) marcados como excluídos
+  ///   (`open = 0`).
+  /// - [remover]: entradas apagadas de `cardapio/refeicoes`.
+  /// - [atual]: documento atual (para apagar os dias passados).
+  /// - [legado]: o documento novo ainda não existe; [atual] veio de `meals` e
+  ///   é copiado inteiro para criá-lo.
+  Future<void> gravar({
+    List<MealModel> criar = const [],
+    List<MealModel> fechar = const [],
+    List<({String sigla, String chave})> remover = const [],
+    required CardapioDocumento atual,
+    required bool legado,
+  }) async {
+    final email = _emailGoogle();
+    final agora = DateTime.now();
+    final batch = _firestore.batch();
+    final refeicoes = <String, Map<String, dynamic>>{};
+
+    if (legado) {
+      atual.refeicoes.forEach((sigla, ru) {
+        refeicoes.putIfAbsent(sigla, () => {}).addAll(ru);
+      });
+    }
+
+    for (final item in [...atual.chavesAntesDe(agora), ...remover]) {
+      refeicoes.putIfAbsent(item.sigla, () => {})[item.chave] =
+          FieldValue.delete();
+    }
+
+    for (final meal in fechar) {
+      final id = meal.id;
+      if (id == null || id.isEmpty) continue;
+      batch.update(_meals.doc(id), {
+        'open': 0,
+        'updated_by': ?email,
+        'updated_at': agora,
+      });
+    }
+
+    for (final meal in criar) {
+      final sigla = meal.campus;
+      if (sigla == null || sigla.isEmpty) continue;
+      if (meal.createdBy == null) {
+        meal.createdBy = email;
+      } else {
+        meal.updatedBy = email;
       }
-      CrashReporter.recordError(e, s, reason: 'atualizar refeição no cardápio');
+      meal.createdAt = agora;
+      final ref = _meals.doc();
+      batch.set(ref, meal.toMealsJson(criadoEm: agora));
+      refeicoes.putIfAbsent(sigla, () => {})[CardapioChave.daRefeicao(meal)] =
+          meal.toEntrada(mealsId: ref.id, atualizadoEm: agora);
     }
 
-    return 0;
-  }
-
-  _updateMealOnFirestore(MealModel meal) async {
-    try {
-      meal.updatedBy = _getLoggedGoogleEmail();
-      final docRef = _firestore.collection("meals").doc(meal.id);
-      await docRef.update(meal.toJson());
-    } catch (e) {
-      _logError('error on updateMeal on Firebase', e);
-      rethrow;
-    }
-  }
-
-  Future<int> deleteMeal(MealModel meal) async {
-    final Uri url = _buildUrl("${RestaurantAPI.path}/meals/${meal.id}");
-    accessToken = await _menuService.getAccessToken();
-
-    try {
-      // final response = await httpService.delete(
-      //   url,
-      //   headers: jsonHeaders,
-      // );
-      final response = await http.delete(
-        url,
-        headers: {'Authorization': 'Bearer $accessToken'},
-      );
-      return _processWriteResponse(response, "Refeição deletada com sucesso.");
-    } catch (e, s) {
-      CrashReporter.recordError(e, s, reason: 'excluir refeição do cardápio');
-      _logError('deleteMeal', e);
-    }
-
-    return 0;
-  }
-
-  // Função auxiliar para construir URLs
-  Uri _buildUrl(String path) {
-    return Uri(
-      host: RestaurantAPI.host,
-      path: path,
-      port: RestaurantAPI.port,
-      scheme: RestaurantAPI.scheme,
+    batch.set(
+      _documento,
+      {
+        'atualizado_em': FieldValue.serverTimestamp(),
+        'atualizado_por': ?email,
+        'refeicoes': refeicoes,
+      },
+      SetOptions(merge: true),
     );
+
+    await batch.commit();
   }
-
- // Função auxiliar para processar respostas de leitura (GET)
-  List<MealModel>? _processGetResponse(response) {
-    if (response != null && response.statusCode == 200) {
-      final List<MealModel> meals = [];
-      final jsonResponse = jsonDecode(response.body);
-      for (var meal in jsonResponse) {
-        meals.add(MealModel.fromJson(meal, meal['id']));
-      }
-      return meals;
-    } else {
-      _logApiError(response);
-    }
-    return null;
-  }
-
-  // Função auxiliar para processar respostas de escrita (POST, PUT, DELETE)
-  int _processWriteResponse(response, String successMessage) {
-    if (response != null) {
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        debugPrint(successMessage);
-      } else {
-        _logApiError(response);
-      }
-      return response.statusCode;
-    }
-    return 0;
-  }
-
-  // Função auxiliar para log de erros da API
-  void _logApiError(response) {
-    debugPrint('RestaurantAPI failed.\nStatus Code: ${response?.statusCode}');
-  }
-
-  // Função auxiliar para log de erros gerais
-  void _logError(String functionName, dynamic error) {
-    debugPrint('Error - $functionName: $error');
-  }
-
-  bool isToday(DateTime mealDate) {
-    DateTime today = DateTime.now();
-    if (mealDate.year == today.year) {
-      if (mealDate.month == today.month) {
-        if (mealDate.day == today.day) {
-          return true;
-        } else {
-          return false;
-        }
-      } else {
-        return false;
-      }
-    } else {
-      return false;
-    }
-  }
-
-// Future<List<MealModel>?> getMainCampusMenuByDate() async {
-//   final mealsList = await getMealsByCampus("gr");
-//   if (mealsList != null) {
-//     return mealsList.where((meal) {
-//       DateTime d = DateTime.parse(meal.date.toString());
-//       return isToday(d);
-//     }).toList();
-//   }
-//
-//   return null;
-// }
-
-// Fetchs a LegacyMeal (from previous RestaurantAPI)
-// Future<List<LegacyMeal>?> getMenu() async {
-//   accessToken = await _menuService.getAccessToken();
-//   Uri url = Uri.https('restaurante.uff.br', '/cardapiomobile.xml');
-//   final response = await http.get(
-//     url,
-//     headers: {'Authorization': 'Bearer $accessToken'},
-//   );
-//   //final response = await httpService.get(url);
-//   if (response == null) return [];
-//   if (response.statusCode != 200) {
-//     debugPrint(
-//       "Error on LegacyMeal!\n STATUS CODE: ${response.statusCode} \n BODY: ${response.body}",
-//     );
-//     return [];
-//   } else {
-//     XmlDocument xmlDocument = XmlDocument.parse(response.body);
-//     Iterable<XmlElement> xmlMenu = xmlDocument.findAllElements('node');
-//     return xmlMenu.map((mealInfo) {
-//       return LegacyMeal.fromXml(mealInfo);
-//     }).toList();
-//   }
-// }
 }

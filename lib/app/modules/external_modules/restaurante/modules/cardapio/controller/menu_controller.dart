@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
+import 'package:uffmobileplus/app/data/services/app_analytics.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/restaurants_controller.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import '../data/models/campus_model.dart';
 import '../data/models/meal_model.dart';
-import '../data/models/user_meal_model.dart';
-import '../data/repository/restaurant_repository.dart';
+import '../services/cardapio_service.dart';
 import '../ui/pages/meal_form_page.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
@@ -15,10 +15,12 @@ class MenuController extends GetxController {
 
   RestaurantsController restaurantController =
       Get.find<RestaurantsController>();
-  RestaurantRepository restaurantRepository = Get.find<RestaurantRepository>();
-  // FirebaseAnalyticsService firebaseAnalyticsService = Get.find();
-  // GdiProvider gdiProvider = Get.find<GdiProvider>();
-  // UserRepository userRepository = Get.find<UserRepository>();
+  final CardapioService cardapioService = Get.find<CardapioService>();
+
+  /// Primeira carga da tela ainda em andamento (mostra o carregando).
+  bool carregando = true;
+
+  Worker? _documentoWorker;
 
   RxBool isBlurred = false.obs;
 
@@ -32,75 +34,66 @@ class MenuController extends GetxController {
       iconImgPath: 'assets/modules/restaurant/img/gr.png',
       panelImgPath: 'assets/modules/restaurant/img/gr-banner.png');
 
-  var _meals = [].obs;
-  var _acceptedMeals = [].obs;
+  final RxList<MealModel> _meals = <MealModel>[].obs;
+
+  String get _sigla => Campus.getSigla(selectedLocation.name);
 
   void toggleBlur() {
     isBlurred.value = !isBlurred.value;
   }
 
-  Future<void> fetchMeals() async {
-    final meals = await restaurantController.fetchWithRetries(
-      Get.context!,
-      () => restaurantRepository
-          .getMealsByCampus(Campus.getSigla(selectedLocation.name)),
-    ) as List<MealModel>;
-    // Ordena por data aqui, ao receber: ordenar a RxList dentro do build do
-    // MenuWidget notificava os Obx e dava "setState() called during build".
-    meals.sort((a, b) => DateTime.parse(a.date.toString())
-        .compareTo(DateTime.parse(b.date.toString())));
-    _meals.value = meals;
+  /// Abre o cardápio de um RU: mostra o que está no aparelho e só busca no
+  /// servidor se a regra das janelas mandar (ver `RegraBuscaCardapio`).
+  Future<void> abrir(Campus location) async {
+    // Parte síncrona (chamada no initState): só prepara o estado, sem
+    // notificar; os avisos vêm depois do primeiro quadro.
+    selectedLocation = location;
+    mealsPressedOnto.clear();
+    _meals.assignAll(cardapioService.refeicoesDoRu(_sigla));
+    carregando = _meals.isEmpty;
+    await cardapioService.lerCacheLocal();
+    _aplicarDocumento();
+    carregando = _meals.isEmpty;
+    update();
+    unawaited(AppAnalytics.logEvent('cardapio_abrir',
+        parameters: {'ru': _sigla}));
+    final carga = await cardapioService.carregar();
+    _aplicarDocumento();
+    carregando = false;
+    update();
+    if (carga == CardapioCarga.falhaSemDados) _avisarFalha();
+  }
+
+  /// Botão Atualizar (com a trava de 1 minuto do serviço).
+  Future<void> atualizar() async {
+    final carga = await cardapioService.atualizar(sigla: _sigla);
+    if (carga == CardapioCarga.falhaSemDados ||
+        carga == CardapioCarga.falhaComCache) {
+      _avisarFalha();
+    }
+  }
+
+  void _avisarFalha() {
+    AppPopups.error(
+      'msg_verifique_internet'.tr,
+      title: 'nao_foi_possivel_carregar_refeicoes'.tr,
+    );
+  }
+
+  /// Copia do serviço as refeições do RU aberto (já em ordem de data).
+  void _aplicarDocumento() {
+    _meals.assignAll(cardapioService.refeicoesDoRu(_sigla));
     update();
   }
 
-  Future<void> fetchAcceptedMeals() async {
-    _acceptedMeals.value = await restaurantController.fetchWithRetries(
-      Get.context!,
-      () => restaurantRepository.getMealsAccepted(),
-      showTimeout: false,
-    ) as List<UserMealModel>;
-    update();
-  }
-
-  Future<void> fetchAcceptedMeal(MealModel meal) async {
-    UserMealModel? inMeal = (await restaurantController.fetchWithRetries(
-      Get.context!,
-      () => restaurantRepository.getMealAccepted(meal),
-    ));
-    if (inMeal != null) _acceptedMeals.add(inMeal);
-    update();
-  }
-
-  void fetchCards() {
-    fetchMeals().then((_) {
-      fetchAcceptedMeals();
-    }).catchError((Object error, StackTrace s) {
-      CrashReporter.recordError(error, s, reason: 'carregar refeições do cardápio');
-      debugPrint('Erro ao carregar refeições: $error');
-      AppPopups.error(
-        'msg_verifique_internet'.tr,
-        title: 'nao_foi_possivel_carregar_refeicoes'.tr,
-      );
-    });
-  }
-
-  bool checkAccepted(MealModel meal) {
-    return _acceptedMeals
-        .any((m) => meal.campus == m.campus && meal.date == m.date);
-  }
-
-  RxList getAcceptedMeals() {
-    return _acceptedMeals;
-  }
-
-  RxList getMeals() {
+  RxList<MealModel> getMeals() {
     return _meals;
   }
 
   void clear() {
-    _meals.value = [];
-    _acceptedMeals.value = [];
-    mealsPressedOnto.value = [];
+    mealsPressedOnto.clear();
+    canDelete.value = false;
+    canEdit.value = false;
   }
 
   RxList<MealModel> mealsPressedOnto = <MealModel>[].obs;
@@ -117,28 +110,12 @@ class MenuController extends GetxController {
   }
 
   Future<void> handleDeleteAction(RxList<MealModel> mealsPressed) async {
-    int resposta = 0;
-    if (mealsPressed.length > 1) {
-      resposta = await showDeletionDialog(Get.context!, isMultiple: true);
-    } else {
-      resposta = await showDeletionDialog(Get.context!, isMultiple: false);
-    }
+    final selecionadas = mealsPressed.toList();
+    final resposta = await showDeletionDialog(Get.context!,
+        isMultiple: selecionadas.length > 1);
     if (resposta == 200) {
-      for (MealModel item in mealsPressed) {
-        if (getMeals().contains(item)) {
-          if (mealsPressed.last != item) {
-            await removeMeal(item,
-                notifyStatus: false,
-                multipleRemovals: (mealsPressed.length > 1) ? true : false);
-          } else {
-            await removeMeal(item,
-                notifyStatus: true,
-                multipleRemovals: (mealsPressed.length > 1) ? true : false);
-          }
-        }
-      }
+      await removeMeals(selecionadas);
       clear();
-      fetchCards();
     }
   }
 
@@ -161,38 +138,38 @@ class MenuController extends GetxController {
     return confirmed ? 200 : -1;
   }
 
-  Future<void> removeMeal(MealModel meal,
-      {notifyStatus = true, multipleRemovals = false}) async {
+  /// Exclui as refeições numa gravação só (ou todas, ou nenhuma) e avisa o
+  /// resultado. A lista da tela se atualiza sozinha pelo serviço.
+  Future<bool> removeMeals(List<MealModel> meals) async {
+    if (meals.isEmpty) return false;
+    final multiplas = meals.length > 1;
+    AppPopups.showLoading('enviando'.tr);
     try {
-      meal.open = 0;
-      int resposta = await restaurantRepository.updateMeal(meal);
-      if (notifyStatus) {
-        if (resposta == 200) {
-          AppPopups.success(
-            (!multipleRemovals)
-                ? 'refeicao_removida_sucesso'.tr
-                : 'refeicoes_removidas_sucesso'.tr,
-            title: Campus.getName(meal.campus!),
-          );
-        } else {
-          AppPopups.error(
-            'msg_tente_mais_tarde'.tr,
-            title: (!multipleRemovals)
-                ? 'nao_foi_possivel_remover_refeicao'.tr
-                : 'nao_foi_possivel_remover_ao_menos_uma'.tr,
-          );
-        }
-      }
+      await cardapioService.excluir(meals);
+      AppPopups.hideLoading();
+      AppPopups.success(
+        multiplas
+            ? 'refeicoes_removidas_sucesso'.tr
+            : 'refeicao_removida_sucesso'.tr,
+        title: Campus.getName(meals.first.campus ?? ''),
+      );
+      return true;
+    } on TimeoutException {
+      AppPopups.hideLoading();
+      AppPopups.error('msg_confira_cardapio'.tr,
+          title: 'tempo_esgotado_titulo'.tr);
     } catch (e, s) {
+      AppPopups.hideLoading();
       CrashReporter.recordError(e, s, reason: 'remover refeição do cardápio');
       debugPrint('Erro ao remover refeição: $e');
       AppPopups.error(
         'msg_verifique_internet'.tr,
-        title: (!multipleRemovals)
-            ? 'nao_foi_possivel_remover_refeicao'.tr
-            : 'nao_foi_possivel_remover_ao_menos_uma'.tr,
+        title: multiplas
+            ? 'nao_foi_possivel_remover_ao_menos_uma'.tr
+            : 'nao_foi_possivel_remover_refeicao'.tr,
       );
     }
+    return false;
   }
 
   bool areEqual(RxList<MealModel> mealsPressed) {
@@ -229,17 +206,20 @@ class MenuController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // firebaseAnalyticsService.logScreen("restaurant_menu", "restaurant_menu",
-    //     userRepository.getCurrentProfile().name);
+    // Gravação das nutricionistas ou busca disparada pela Home: a lista da
+    // tela acompanha o documento do serviço.
+    _documentoWorker =
+        ever(cardapioService.documento, (_) => _aplicarDocumento());
+  }
+
+  @override
+  void onClose() {
+    _documentoWorker?.dispose();
+    super.onClose();
   }
 }
 
 class MenuListController extends GetxController {
-  final RestaurantRepository restaurantProvider =
-      Get.find<RestaurantRepository>();
-  // final GdiProvider gdiProvider = Get.find<GdiProvider>();
-  // final UserRepository userRepository = Get.find<UserRepository>();
-
   late final ScrollController scrollController = ScrollController();
   bool isScrolling = false;
 
@@ -440,9 +420,8 @@ class MenuListController extends GetxController {
         int resposta = await MMController.showDeletionDialog(Get.context!);
         Future.delayed(const Duration(milliseconds: 1000), () async {
           if (resposta == 200) {
-            await MMController.removeMeal(meal);
+            await MMController.removeMeals([meal]);
             MMController.clear();
-            MMController.fetchCards();
             await Future.delayed(const Duration(milliseconds: 500), () {
               resetContainerStates();
             });

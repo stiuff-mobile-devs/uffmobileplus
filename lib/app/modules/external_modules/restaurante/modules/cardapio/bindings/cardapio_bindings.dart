@@ -7,6 +7,26 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import 'package:uffmobileplus/app/modules/internal_modules/user/controller/user_data_controller.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/google_groups_controller.dart';
 
+import '../data/repository/restaurant_repository.dart';
+import '../services/cardapio_service.dart';
+
+/// Só a camada de dados do cardápio (repositório + [CardapioService]). É o que
+/// a Home usa para o card do RU favorito: sem controllers de tela e sem a
+/// verificação de admin.
+class CardapioServiceBindings implements Bindings {
+  @override
+  void dependencies() {
+    if (!Get.isRegistered<RestaurantRepository>()) {
+      Get.lazyPut<RestaurantRepository>(() => RestaurantRepository(),
+          fenix: true);
+    }
+    if (!Get.isRegistered<CardapioService>()) {
+      Get.lazyPut<CardapioService>(() => CardapioService(Get.find()),
+          fenix: true);
+    }
+  }
+}
+
 class CardapioBindings implements Bindings {
   @override
   void dependencies() {
@@ -17,6 +37,8 @@ class CardapioBindings implements Bindings {
     if (!Get.isRegistered<ExternalModulesServices>()) {
       Get.put<ExternalModulesServices>(ExternalModulesServices(), permanent: true);
     }
+
+    CardapioServiceBindings().dependencies();
 
     Get.put<RestaurantsController>(RestaurantsController());
     Get.put<MenuController>(MenuController());

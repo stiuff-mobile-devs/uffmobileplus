@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Se connecter avec IdUFF",
   "carteirinha_qr_indisponivel": "QR code indisponible",
   "carteirinha_erro_carregar_titulo": "Impossible de charger la carte",
-  "carteirinha_erro_atualizar_titulo": "Impossible de mettre à jour la carte"
+  "carteirinha_erro_atualizar_titulo": "Impossible de mettre à jour la carte",
+  "aguarde_para_atualizar": "Attendez une minute pour actualiser à nouveau",
+  "historico_cardapio": "Derniers jours",
+  "historico_cardapio_desc": "Repas de @ru des @days derniers jours déjà chargés sur cet appareil.",
+  "historico_cardapio_vazio": "Aucun repas précédent enregistré sur cet appareil pour l'instant."
 }

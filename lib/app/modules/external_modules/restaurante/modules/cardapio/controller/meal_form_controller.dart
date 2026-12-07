@@ -6,7 +6,8 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import '../data/models/campus_model.dart';
 import '../data/models/meal_model.dart';
-import '../data/repository/restaurant_repository.dart';
+import '../services/cardapio_service.dart';
+import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 import 'menu_controller.dart' as menu;
 
 class MealFormController extends GetxController {
@@ -22,7 +23,7 @@ class MealFormController extends GetxController {
   RxList<String> selectedCampus = <String>[].obs;
   RxBool canCreate = true.obs;
 
-  RestaurantRepository restaurantRepository = Get.find<RestaurantRepository>();
+  final CardapioService cardapioService = Get.find<CardapioService>();
 
   RxList<DateTime?> chosenDates = <DateTime?>[DateTime.now()].obs;
   RxString chosenDatesInString =
@@ -79,113 +80,92 @@ class MealFormController extends GetxController {
     }
   }
 
-  Future<void> showLoadingModal(
-      BuildContext context, Completer<void> completer) async {
-    AppPopups.showLoading('enviando'.tr);
-    Future.delayed(const Duration(seconds: 10), () {
-      // Completer::: IssueFix - Timeout após modal ser fechado.
-      if (!completer.isCompleted) {
-        completer.complete();
-        AppPopups.hideLoading();
-        AppPopups.error(
-          'msg_confira_cardapio'.tr,
-          title: 'tempo_esgotado_titulo'.tr,
-        );
-      }
-    });
-  }
-
+  /// Altera as refeições selecionadas para o conteúdo de [meal], numa
+  /// gravação só: ou todas mudam, ou nenhuma (antes a antiga era apagada
+  /// antes de criar a nova, e podia sumir).
   Future<void> sendEditRequisition(BuildContext context, MealModel meal,
       RxList<MealModel> mealsPressed, menu.MenuController mC) async {
-    Completer<void> completer = Completer<void>();
-    await showLoadingModal(context, completer);
+    final selecionadas = mealsPressed.toList();
+    if (selecionadas.isEmpty) return;
+    final many = selecionadas.length > 1;
+    final ultima = selecionadas.last;
 
-    int insertionCounter = mealsPressed.length;
-    canCreate.value = false;
-
-    for (MealModel item in mealsPressed) {
-      int createResponse = 0;
-      meal.date = DateTime.parse(item.date);
-      meal.campus = item.campus;
-      await mC.removeMeal(item,
-          notifyStatus: false,
-          multipleRemovals: (mealsPressed.length > 1) ? true : false);
-      createResponse = await restaurantRepository.createMeal(meal);
-      if (item == mealsPressed.last) {
-        _handleEditResponse(
-            context,
-            createResponse,
-            DateTime.parse(item.date),
-            Campus.getShift(DateTime.parse(item.date)),
-            Campus.getName(item.campus ?? 'gr'),
-            (mealsPressed.length > 1) ? true : false);
-      }
-      insertionCounter--;
-    }
+    await _enviar(
+      () => cardapioService.editar(selecionadas, meal),
+      onSucesso: () => AppPopups.success(
+        many ? 'refeicoes_alteradas_sucesso'.tr : 'refeicao_alterada_sucesso'.tr,
+        title: Campus.getName(ultima.campus ?? 'gr'),
+      ),
+      onErro: () => _showMealError(
+        'nao_foi_possivel_editar_refeicao',
+        'msg_tente_mais_tarde',
+        _mealContext(ultima.dataHora, Campus.getShift(ultima.dataHora),
+            Campus.getName(ultima.campus ?? 'gr')),
+      ),
+      motivo: 'editar refeição do cardápio',
+    );
     mC.clear();
-    mC.fetchCards();
-    if (insertionCounter == 0) {
-      canCreate.value = true;
-      if (!completer.isCompleted) {
-        completer.complete();
-      }
-      // Fecha o carregamento (não faz nada se o tempo já esgotou e ele fechou).
-      AppPopups.hideLoading();
-    }
   }
 
+  /// Publica [meal] em todos os RUs × datas × turnos escolhidos, numa
+  /// gravação só.
   Future<void> sendRequisition(
       BuildContext context, MealModel meal, menu.MenuController mC) async {
-    Completer<void> completer = Completer<void>();
-    await showLoadingModal(context, completer);
-
-    int insertionCounter =
-        selectedCampus.length * chosenDates.length * selectedShifts.length;
-    canCreate.value = false;
-
-    for (String element in selectedCampus) {
-      String? campus = Campus.getSigla(element);
-      DateTime? lastDateInsertion = DateTime.now();
-      String? lastShiftInsertion = "";
-      int outerResponse = 0;
-      for (DateTime? d in chosenDates.reversed) {
-        lastDateInsertion = d;
-        int middleResponse = 0;
-        if (d != null) {
-          DateTime novaData;
-          for (String? s in selectedShifts) {
-            lastShiftInsertion = s;
-            int innerResponse = 0;
-            if (s != null) {
-              novaData = _getMealDate(d, s, campus);
-              meal.date = novaData;
-              meal.campus = campus;
-              for (int i = 0; i < 5; i++) {
-                if (innerResponse == 0 || innerResponse == 401) {
-                  innerResponse = await restaurantRepository.createMeal(meal);
-                } else {
-                  continue;
-                }
-              }
-              middleResponse = innerResponse;
-              insertionCounter--;
-            }
-          }
+    final novas = <MealModel>[];
+    for (final nome in selectedCampus) {
+      final campus = Campus.getSigla(nome);
+      for (final d in chosenDates) {
+        if (d == null) continue;
+        for (final s in selectedShifts) {
+          novas.add(meal.copiarConteudo(
+            date: _getMealDate(d, s, campus),
+            campus: campus,
+          ));
         }
-        outerResponse = middleResponse;
       }
-      _handleResponse(context, outerResponse, lastDateInsertion,
-          lastShiftInsertion, element);
     }
+    if (novas.isEmpty) return;
+
+    await _enviar(
+      () => cardapioService.publicar(novas),
+      onSucesso: () => AppPopups.success(
+        novas.length > 1
+            ? 'refeicoes_adicionadas_sucesso'.tr
+            : 'refeicao_adicionada_sucesso'.tr,
+        title: selectedCampus.join(', '),
+      ),
+      onErro: () => AppPopups.error('msg_tente_mais_tarde'.tr,
+          title: 'nao_foi_possivel_criar_refeicao'.tr),
+      motivo: 'publicar refeição do cardápio',
+    );
     mC.clear();
-    mC.fetchCards();
-    if (insertionCounter == 0) {
-      canCreate.value = true;
-      if (!completer.isCompleted) {
-        completer.complete();
-      }
-      // Fecha o carregamento (não faz nada se o tempo já esgotou e ele fechou).
+  }
+
+  /// Mostra o carregando, grava e avisa. Tempo esgotado: o Firestore ainda
+  /// pode enviar depois, então pede para conferir o cardápio.
+  Future<void> _enviar(
+    Future<void> Function() gravar, {
+    required VoidCallback onSucesso,
+    required VoidCallback onErro,
+    required String motivo,
+  }) async {
+    canCreate.value = false;
+    AppPopups.showLoading('enviando'.tr);
+    try {
+      await gravar();
       AppPopups.hideLoading();
+      onSucesso();
+    } on TimeoutException {
+      AppPopups.hideLoading();
+      AppPopups.error('msg_confira_cardapio'.tr,
+          title: 'tempo_esgotado_titulo'.tr);
+    } catch (e, s) {
+      AppPopups.hideLoading();
+      CrashReporter.recordError(e, s, reason: motivo);
+      debugPrint('Erro ao gravar o cardápio: $e');
+      onErro();
+    } finally {
+      canCreate.value = true;
     }
   }
 
@@ -215,47 +195,4 @@ class MealFormController extends GetxController {
     AppPopups.error('${reasonKey.tr}\n$mealContext', title: titleKey.tr);
   }
 
-  void _handleResponse(BuildContext context, int response, DateTime? lastDate,
-      String? lastShift, String campus) {
-    final mealContext = _mealContext(lastDate, lastShift, campus);
-
-    if (response == 201 || response == 200) {
-      AppPopups.success(
-        chosenDates.length * selectedShifts.length > 1
-            ? 'refeicoes_adicionadas_sucesso'.tr
-            : 'refeicao_adicionada_sucesso'.tr,
-        title: campus,
-      );
-    } else if (response == 500) {
-      _showMealError(
-          'nao_foi_possivel_criar_refeicao', 'refeicao_ja_reservada', mealContext);
-    } else if (response == 403) {
-      _showMealError('nao_foi_possivel_criar_refeicao',
-          'horario_criacao_expirado', mealContext);
-    } else {
-      _showMealError(
-          'nao_foi_possivel_criar_refeicao', 'msg_tente_mais_tarde', mealContext);
-    }
-  }
-
-  void _handleEditResponse(BuildContext context, int response,
-      DateTime? lastDate, String? lastShift, String campus, bool many) {
-    final mealContext = _mealContext(lastDate, lastShift, campus);
-
-    if (response == 201 || response == 200) {
-      AppPopups.success(
-        many
-            ? 'refeicoes_alteradas_sucesso'.tr
-            : 'refeicao_alterada_sucesso'.tr,
-        title: campus,
-      );
-    } else if (response == 403) {
-      _showMealError('nao_foi_possivel_editar_refeicao',
-          'horario_edicao_expirado', mealContext);
-    } else {
-      // Inclui o 500, que antes mostrava por engano "não pôde ser removida".
-      _showMealError('nao_foi_possivel_editar_refeicao', 'msg_tente_mais_tarde',
-          mealContext);
-    }
-  }
 }

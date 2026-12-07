@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Sign in with IdUFF",
   "carteirinha_qr_indisponivel": "QR code unavailable",
   "carteirinha_erro_carregar_titulo": "Could not load the digital ID",
-  "carteirinha_erro_atualizar_titulo": "Could not update the digital ID"
+  "carteirinha_erro_atualizar_titulo": "Could not update the digital ID",
+  "aguarde_para_atualizar": "Wait a minute to refresh again",
+  "historico_cardapio": "Past days",
+  "historico_cardapio_desc": "@ru meals from the last @days days already loaded on this device.",
+  "historico_cardapio_vazio": "No past meals saved on this device yet."
 }

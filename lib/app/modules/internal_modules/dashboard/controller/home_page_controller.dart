@@ -10,9 +10,9 @@ import 'package:uffmobileplus/app/data/services/deep_link_service.dart';
 import 'package:uffmobileplus/app/data/services/responsive_layout_service.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/controller/restaurant_modules_controller.dart';
-import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/restaurants_controller.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/campus_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/meal_model.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_service.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/discipline_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/weekday_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/repository/study_plan_repository.dart';
@@ -38,7 +38,8 @@ class HomePageController extends GetxController {
 
   late ExternalModulesController _externalModulesController;
   late RestaurantModulesController _restaurantModulesController;
-  late RestaurantsController _restaurantsController;
+  late CardapioService _cardapioService;
+  Worker? _cardapioWorker;
 
   RxBool isLoading = false.obs;
 
@@ -84,7 +85,7 @@ class HomePageController extends GetxController {
 
     _externalModulesController = Get.find<ExternalModulesController>();
     _restaurantModulesController = Get.find<RestaurantModulesController>();
-    _restaurantsController = Get.find<RestaurantsController>();
+    _cardapioService = Get.find<CardapioService>();
     _layoutService = Get.find<ResponsiveLayoutService>();
     _externalModulesServices = Get.find<ExternalModulesServices>();
     await _externalModulesServices.initialize();
@@ -301,22 +302,25 @@ class HomePageController extends GetxController {
     await _loadCampusMeals();
   }
 
+  /// Card do RU favorito. Usa o cardápio do aparelho e só vai ao servidor
+  /// quando a regra das janelas do [CardapioService] mandar (no máximo uma
+  /// leitura por turno). Trocar de favorito não lê de novo: o documento já
+  /// tem todos os RUs.
   Future<void> _loadCampusMeals() async {
+    _cardapioWorker ??= ever(
+      _cardapioService.documento,
+      (_) => _atualizarCardDoRestaurante(),
+    );
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final defaultRes = prefs.getString('default_restaurant');
-
-      if (defaultRes != null && defaultRes.isNotEmpty) {
-        hasDefaultRestaurant.value = true;
-        final campus = _restaurantsController.locations.firstWhere(
-          (c) => c.name == defaultRes,
-          orElse: () => _restaurantsController.locations.first
-        );
-        final result = await _fetchCampusMeal(campus);
-        campusMeals.assignAll([result]);
-      } else {
-        hasDefaultRestaurant.value = false;
-        campusMeals.clear();
+      await _cardapioService.lerCacheLocal();
+      await _atualizarCardDoRestaurante();
+      // Já há cardápio salvo: mostra na hora, sem esperar o servidor.
+      if (campusMeals.isNotEmpty && campusMeals.first.meal != null) {
+        isLoadingCampusMeals.value = false;
+      }
+      if (hasDefaultRestaurant.value) {
+        await _cardapioService.carregar();
+        await _atualizarCardDoRestaurante();
       }
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'carregar restaurante padrão na home');
@@ -325,75 +329,68 @@ class HomePageController extends GetxController {
     }
   }
 
-  Future<TodayCampusMeal> _fetchCampusMeal(Campus campus) async {
+  Future<void> _atualizarCardDoRestaurante() async {
+    final prefs = await SharedPreferences.getInstance();
+    final defaultRes = prefs.getString(CardapioService.chaveRuFavorito);
+
+    if (defaultRes != null && defaultRes.isNotEmpty) {
+      hasDefaultRestaurant.value = true;
+      final campus = Campus.todos.firstWhere(
+        (c) => c.name == defaultRes,
+        orElse: () => Campus.todos.first,
+      );
+      campusMeals.assignAll([_campusMealFromCache(campus)]);
+    } else {
+      hasDefaultRestaurant.value = false;
+      campusMeals.clear();
+    }
+  }
+
+  TodayCampusMeal _campusMealFromCache(Campus campus) {
     final sigla = Campus.getSigla(campus.name);
     final now = DateTime.now();
 
     MealModel? todaysMeal;
     String? mealShift;
 
-    try {
-      final meals = await _restaurantsController.restaurantRepository
-          .getMealsByCampus(sigla)
-          .timeout(const Duration(seconds: 8), onTimeout: () => <MealModel>[]);
+    final todayMeals = _cardapioService.refeicoesDoRu(sigla).where((meal) {
+      final mealDate = meal.dataHoraOuNull;
+      if (mealDate == null) return false;
+      return mealDate.year == now.year &&
+          mealDate.month == now.month &&
+          mealDate.day == now.day;
+    }).toList();
 
-      if (meals != null && meals.isNotEmpty) {
-        final todayMeals = meals.where((meal) {
-          final mealDate = DateTime.tryParse(meal.date.toString());
-          if (mealDate == null) return false;
-          return mealDate.year == now.year &&
-              mealDate.month == now.month &&
-              mealDate.day == now.day;
-        }).toList();
+    if (todayMeals.isNotEmpty) {
+      final schedule = Campus.getSchedule(sigla);
 
-        if (todayMeals.isNotEmpty) {
-          todayMeals.sort(
-            (a, b) => DateTime.parse(
-              a.date.toString(),
-            ).compareTo(DateTime.parse(b.date.toString())),
-          );
+      for (final m in todayMeals) {
+        final d = m.dataHora;
+        DateTime endTime;
 
-          final schedule = Campus.getSchedule(sigla);
+        if (d.hour < 15) {
+          // Almoço
+          endTime = schedule.length >= 2 && schedule[1] != 'null'
+              ? DateTime.parse(schedule[1])
+              : DateTime(now.year, now.month, now.day, 15, 0);
+        } else {
+          // Jantar
+          endTime = schedule.length >= 4 && schedule[3] != 'null'
+              ? DateTime.parse(schedule[3])
+              : DateTime(now.year, now.month, now.day, 20, 0);
+        }
 
-          for (var m in todayMeals) {
-            final d = DateTime.parse(m.date.toString());
-            DateTime? endTime;
-
-            if (d.hour < 15) {
-              // Almoço
-              if (schedule.length >= 2 && schedule[1] != 'null') {
-                endTime = DateTime.parse(schedule[1]);
-              } else {
-                endTime = DateTime(now.year, now.month, now.day, 15, 0);
-              }
-            } else {
-              // Jantar
-              if (schedule.length >= 4 && schedule[3] != 'null') {
-                endTime = DateTime.parse(schedule[3]);
-              } else {
-                endTime = DateTime(now.year, now.month, now.day, 20, 0);
-              }
-            }
-
-            if (now.isBefore(endTime)) {
-              todaysMeal = m;
-              break;
-            }
-          }
-
-          final baseDate = todaysMeal != null 
-              ? DateTime.parse(todaysMeal.date.toString()) 
-              : now;
-          
-          mealShift = Campus.getShift(baseDate);
-
-          if (mealShift == 'undefined') {
-            mealShift = (baseDate.hour < 15) ? 'almoco'.tr : 'jantar'.tr;
-          }
+        if (now.isBefore(endTime)) {
+          todaysMeal = m;
+          break;
         }
       }
-    } catch (e, s) {
-      CrashReporter.recordError(e, s, reason: 'buscar refeição do dia na home');
+
+      final baseDate = todaysMeal?.dataHora ?? now;
+      mealShift = Campus.getShift(baseDate);
+      if (mealShift == 'undefined') {
+        mealShift = (baseDate.hour < 15) ? 'almoco'.tr : 'jantar'.tr;
+      }
     }
 
     return TodayCampusMeal(
@@ -738,6 +735,7 @@ class HomePageController extends GetxController {
   @override
   void onClose() {
     _servicesWorker.dispose();
+    _cardapioWorker?.dispose();
     super.onClose();
   }
 }

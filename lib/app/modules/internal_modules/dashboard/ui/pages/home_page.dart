@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_bars.dart';
 import 'package:radio_player/radio_player.dart';
 import 'package:uffmobileplus/app/modules/external_modules/radio/controller/radio_controller.dart';
-import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/pages/menu_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/discipline_model.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/controller/home_page_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/ui/widgets/home_section_card.dart';
@@ -289,10 +288,7 @@ class HomePage extends GetView<HomePageController> {
           ],
         );
       } else if (meal != null) {
-        onTap = () => Get.to(
-          () => MenuPage(location: meal.campus),
-          transition: Transition.rightToLeft,
-        );
+        onTap = () => Get.toNamed(Routes.CARDAPIO_RU, arguments: meal.campus);
         body = _CampusMealContent(data: meal);
       } else {
         body = Text(

@@ -22,6 +22,8 @@ abstract class Routes {
   static const VALIDAR_MANUALMENTE = '/validar_manualmente';
   static const CATRACA_INFO = '/catraca_info';
   static const BANDEJAPP = '/cardapio';
+  /// Cardápio de um RU (argumento: `Campus`). Usada pela Home.
+  static const CARDAPIO_RU = '/cardapio/ru';
   static const PAY_RESTAURANT = '/pay_restaurant';
   static const PAY_RESTAURANT_TICKET = '/restaurante/pay_restaurant/ticket';
   static const PAY_RESTAURANT_HELP = '/restaurante/pay_restaurant/help';

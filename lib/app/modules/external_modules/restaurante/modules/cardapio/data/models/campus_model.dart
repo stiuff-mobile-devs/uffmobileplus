@@ -21,6 +21,69 @@ class Campus {
     required this.colorId,
   });
 
+  /// Os RUs, na ordem padrão da lista.
+  static final List<Campus> todos = [
+    Campus(
+      name: 'Gragoatá',
+      address: 'R. Prof. Marcos Waldemar de Freitas Reis',
+      latitude: -22.89874728234421,
+      longitude: -43.13222613102928,
+      colorId: LocationColor.orange,
+      iconImgPath: 'assets/restaurant/img/gr.png',
+      panelImgPath: 'assets/restaurant/img/gr-banner.png',
+    ),
+    Campus(
+      name: 'Praia Vermelha',
+      address: 'R. Passo da Pátria, 152-470',
+      latitude: -22.90532486896256,
+      longitude: -43.13205992739933,
+      colorId: LocationColor.green,
+      iconImgPath: 'assets/restaurant/img/pv.png',
+      panelImgPath: 'assets/restaurant/img/pv-banner.png',
+    ),
+    Campus(
+      name: 'Reitoria',
+      address: 'R. Miguel de Frias, 9',
+      latitude: -22.903100458336205,
+      longitude: -43.11663976801507,
+      colorId: LocationColor.red,
+      iconImgPath: 'assets/restaurant/img/re.png',
+      panelImgPath: 'assets/restaurant/img/re-banner.png',
+    ),
+    Campus(
+      name: 'Veterinária',
+      address: 'Av. Alm. Ary Parreiras, 507',
+      latitude: -22.90557897632478,
+      longitude: -43.09826157388613,
+      colorId: LocationColor.blue,
+      iconImgPath: 'assets/restaurant/img/ve.png',
+      panelImgPath: 'assets/restaurant/img/ve-banner.png',
+    ),
+    Campus(
+      name: 'HUAP',
+      address: 'Av. Marquês do Paraná, 303',
+      latitude: -22.895181826741158,
+      longitude: -43.11204116153949,
+      colorId: LocationColor.purple,
+      iconImgPath: 'assets/restaurant/img/hu.png',
+      panelImgPath: 'assets/restaurant/img/hu-banner.png',
+    ),
+  ];
+
+  /// Hora e minuto em que o turno termina no RU, ou `null` se o RU não serve
+  /// aquele turno (ex.: Reitoria não tem jantar). [almoco] = `true` para o
+  /// almoço. Vem dos horários de [getSchedule].
+  static ({int hora, int minuto})? fimDoTurno(String sigla,
+      {required bool almoco}) {
+    final schedule = getSchedule(sigla);
+    final texto = schedule[almoco ? 1 : 3];
+    if (texto == 'null' || texto.length < 16) return null;
+    final hora = int.tryParse(texto.substring(11, 13));
+    final minuto = int.tryParse(texto.substring(14, 16));
+    if (hora == null || minuto == null) return null;
+    return (hora: hora, minuto: minuto);
+  }
+
   String get shortAddress {
     const int maxLength = 30;
     return address.length <= maxLength

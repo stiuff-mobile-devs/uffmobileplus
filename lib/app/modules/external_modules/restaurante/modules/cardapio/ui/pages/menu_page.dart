@@ -8,6 +8,8 @@ import '../../../../../../../routes/app_routes.dart';
 import '../../controller/menu_controller.dart' as menu;
 import '../../controller/restaurants_controller.dart';
 import '../../data/models/campus_model.dart';
+import '../widgets/cardapio_refresh_button.dart';
+import 'cardapio_historico_page.dart';
 import 'meal_form_page.dart';
 
 class MenuPage extends StatefulWidget {
@@ -29,14 +31,7 @@ class _MenuPageState extends State<MenuPage> with TickerProviderStateMixin {
 
   @override
   void initState() {
-    menuController.selectedLocation = widget.location;
-    menuController.fetchCards();
-    // Future.delayed(const Duration(seconds: 1), () {
-    //   if (menuController.getMeals().isEmpty) {
-    //     debugPrint("initState on MealMenu retrying!");
-    //     menuController.fetchCards();
-    //   }
-    // });
+    menuController.abrir(widget.location);
     super.initState();
     editAnimationController = AnimationController(
       duration: const Duration(milliseconds: 1000),
@@ -536,11 +531,15 @@ class _MenuPageState extends State<MenuPage> with TickerProviderStateMixin {
             title: 'refeicoes'.tr,
             actions: [
               IconButton(
-                onPressed: () {
-                  controller.fetchCards();
-                },
-                icon: const Icon(Icons.refresh),
+                tooltip: 'historico_cardapio'.tr,
+                onPressed: () => Get.to(
+                  () => CardapioHistoricoPage(
+                      location: controller.selectedLocation),
+                  transition: Transition.rightToLeft,
+                ),
+                icon: const Icon(Icons.history),
               ),
+              CardapioRefreshButton(onPressed: controller.atualizar),
               IconButton(
                 onPressed: () {
                   Get.toNamed(Routes.WEB_VIEW, arguments: {

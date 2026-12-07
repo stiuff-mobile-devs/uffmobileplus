@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Accedi con IdUFF",
   "carteirinha_qr_indisponivel": "Codice QR non disponibile",
   "carteirinha_erro_carregar_titulo": "Impossibile caricare la tessera",
-  "carteirinha_erro_atualizar_titulo": "Impossibile aggiornare la tessera"
+  "carteirinha_erro_atualizar_titulo": "Impossibile aggiornare la tessera",
+  "aguarde_para_atualizar": "Attendi un minuto per aggiornare di nuovo",
+  "historico_cardapio": "Ultimi giorni",
+  "historico_cardapio_desc": "Pasti di @ru degli ultimi @days giorni già caricati su questo dispositivo.",
+  "historico_cardapio_vazio": "Non ci sono ancora pasti precedenti salvati su questo dispositivo."
 }

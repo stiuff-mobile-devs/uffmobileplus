@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Entrar con IdUFF",
   "carteirinha_qr_indisponivel": "Código QR no disponible",
   "carteirinha_erro_carregar_titulo": "No se pudo cargar el carné",
-  "carteirinha_erro_atualizar_titulo": "No se pudo actualizar el carné"
+  "carteirinha_erro_atualizar_titulo": "No se pudo actualizar el carné",
+  "aguarde_para_atualizar": "Espera un minuto para actualizar de nuevo",
+  "historico_cardapio": "Últimos días",
+  "historico_cardapio_desc": "Comidas de @ru de los últimos @days días ya cargadas en este dispositivo.",
+  "historico_cardapio_vazio": "Aún no hay comidas anteriores guardadas en este dispositivo."
 }

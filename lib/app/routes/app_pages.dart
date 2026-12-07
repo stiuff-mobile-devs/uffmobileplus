@@ -88,6 +88,8 @@ import 'package:uffmobileplus/app/modules/internal_modules/web_view/ui/webview_p
 import 'package:uffmobileplus/app/modules/external_modules/sos/ui/sos_page.dart';
 import 'package:uffmobileplus/app/modules/external_modules/sos/bindings/sos_binding.dart';
 import '../modules/external_modules/restaurante/modules/cardapio/ui/pages/restaurants_page.dart';
+import '../modules/external_modules/restaurante/modules/cardapio/ui/pages/menu_page.dart';
+import '../modules/external_modules/restaurante/modules/cardapio/data/models/campus_model.dart';
 
 abstract class AppPages {
   static final pages = [
@@ -135,7 +137,9 @@ abstract class AppPages {
         AuthGoogleBindings(),
         UserDataBindings(),
         RestauranteBindings(),
-        CardapioBindings(),
+        // Só o serviço do cardápio (card do RU favorito), sem as telas
+        // nem a verificação de admin.
+        CardapioServiceBindings(),
       ],
     ),
 
@@ -192,6 +196,17 @@ abstract class AppPages {
       name: Routes.BANDEJAPP,
       page: () => RestaurantsPage(),
       bindings: [CardapioBindings()],
+    ),
+
+    GetPage(
+      name: Routes.CARDAPIO_RU,
+      page: () => MenuPage(
+        location: Get.arguments is Campus
+            ? Get.arguments as Campus
+            : Campus.todos.first,
+      ),
+      bindings: [CardapioBindings()],
+      transition: Transition.rightToLeft,
     ),
 
     // Pay Restaurant

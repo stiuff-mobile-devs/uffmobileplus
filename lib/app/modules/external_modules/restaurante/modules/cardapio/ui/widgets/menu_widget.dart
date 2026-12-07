@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../controller/menu_controller.dart' as menu;
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
-import '../../controller/restaurants_controller.dart';
 import '../../data/models/campus_model.dart';
 import '../../data/models/meal_model.dart';
-import '../../data/repository/restaurant_repository.dart';
 import '../pages/details_page.dart';
 import 'custom_polygon.dart';
 import 'package:uffmobileplus/app/ui/widgets/responsive_uff_logo.dart';
@@ -23,7 +21,6 @@ class MenuWidget extends StatefulWidget {
 }
 
 class _MenuWidgetState extends State<MenuWidget> {
-  late final restaurantRepository = Get.find<RestaurantRepository>();
   // late final gdiProvider = Get.find<GdiProvider>();
   // late final userRepository = Get.find<UserRepository>();
   late final menuController = Get.put(menu.MenuListController());
@@ -468,58 +465,49 @@ class _MenuWidgetState extends State<MenuWidget> {
   //   });
   // }
 
-  Widget _loadingOrEmpty(RestaurantsController restaurantsController,
-      int howManyMealsToday, menu.MenuListController menuListController) {
-    if (restaurantsController.isFetchLoading == 1) {
+  Widget _loadingOrEmpty(bool carregando) {
+    if (carregando) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.only(bottom: 140),
           child: ResponsiveUffLogo(height: 32),
         ),
       );
-    } else if (restaurantsController.isFetchLoading == 0) {
-      if (howManyMealsToday == 0) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 140),
-            child: SizedBox(
-              width: MediaQuery.of(context).size.width / 1.20,
-              child: Text(
-                'nenhuma_refeicao_disponivel_refeitorio'.tr,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Jockey One',
-                  fontSize: 20,
-                ),
-              ),
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 140),
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width / 1.20,
+          child: Text(
+            'nenhuma_refeicao_disponivel_refeitorio'.tr,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontFamily: 'Jockey One',
+              fontSize: 20,
             ),
           ),
-        );
-      }
-    } else {
-      debugPrint("Indicador isFetchLoading inválido.");
-    }
-    return const SizedBox.shrink();
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Já vem ordenada por data (MenuController.fetchMeals). Não ordenar
-    // aqui: mexer na RxList durante o build notifica os Obx.
+    // Já vem ordenada por data (CardapioService). Não ordenar aqui: mexer na
+    // RxList durante o build notifica os Obx.
     var currentMeals = menuController.MMController.getMeals();
     int howManyMealsToday = menuController.MMController.getMeals()
         .where((meal) => menuController.checkDate(
             DateTime.parse(meal.date.toString()), meal.campus))
         .length;
+    final carregando = menuController.MMController.carregando;
     // As listas de arraste (RxList) não são alteradas aqui: mudar uma RxList
     // durante o build dispara "setState() called during build". Elas crescem
     // sob demanda no gesto (MenuListController._ensureLength).
-    return (menuController.restaurantsController.isFetchLoading == 1 ||
-            (menuController.restaurantsController.isFetchLoading == 0 &&
-                howManyMealsToday == 0))
-        ? _loadingOrEmpty(menuController.restaurantsController,
-            howManyMealsToday, menuController)
+    return (carregando || howManyMealsToday == 0)
+        ? _loadingOrEmpty(carregando)
         : SizedBox(
             child: OverflowBox(
                 maxWidth: 1200,

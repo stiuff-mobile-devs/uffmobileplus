@@ -74,6 +74,7 @@ dependencies:
   screen_brightness: ^2.1.11
   firebase_crashlytics: ^5.2.7
   crypto: ^3.0.7
+  firebase_analytics: ^12.6.1
   
 dev_dependencies:
   flutter_test:

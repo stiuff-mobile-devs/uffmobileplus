@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Entrar com IdUFF",
   "carteirinha_qr_indisponivel": "QR code indisponível",
   "carteirinha_erro_carregar_titulo": "Não foi possível carregar a carteirinha",
-  "carteirinha_erro_atualizar_titulo": "Não foi possível atualizar a carteirinha"
+  "carteirinha_erro_atualizar_titulo": "Não foi possível atualizar a carteirinha",
+  "aguarde_para_atualizar": "Aguarde um minuto para atualizar de novo",
+  "historico_cardapio": "Últimos dias",
+  "historico_cardapio_desc": "Refeições de @ru dos últimos @days dias que já foram carregadas neste aparelho.",
+  "historico_cardapio_vazio": "Ainda não há refeições anteriores salvas neste aparelho."
 }

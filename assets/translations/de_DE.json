@@ -837,5 +837,9 @@
   "carteirinha_entrar_iduff": "Mit IdUFF anmelden",
   "carteirinha_qr_indisponivel": "QR-Code nicht verfügbar",
   "carteirinha_erro_carregar_titulo": "Ausweis konnte nicht geladen werden",
-  "carteirinha_erro_atualizar_titulo": "Ausweis konnte nicht aktualisiert werden"
+  "carteirinha_erro_atualizar_titulo": "Ausweis konnte nicht aktualisiert werden",
+  "aguarde_para_atualizar": "Warte eine Minute, um erneut zu aktualisieren",
+  "historico_cardapio": "Letzte Tage",
+  "historico_cardapio_desc": "Mahlzeiten von @ru der letzten @days Tage, die bereits auf diesem Gerät geladen wurden.",
+  "historico_cardapio_vazio": "Auf diesem Gerät sind noch keine früheren Mahlzeiten gespeichert."
 }
