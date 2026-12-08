@@ -11,6 +11,7 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import '../data/repository/restaurant_repository.dart';
 import '../services/cardapio_claims_service.dart';
 import '../services/cardapio_service.dart';
+import '../services/cardapio_situacao_service.dart';
 
 /// Só a camada de dados do cardápio (repositório + [CardapioService]). É o que
 /// a Home usa para o card do RU favorito: sem controllers de tela e sem a
@@ -24,6 +25,11 @@ class CardapioServiceBindings implements Bindings {
     }
     if (!Get.isRegistered<CardapioService>()) {
       Get.lazyPut<CardapioService>(() => CardapioService(Get.find()),
+          fenix: true);
+    }
+    // Situação aberto/fechado dos RUs (Remote Config do cardapioru).
+    if (!Get.isRegistered<CardapioSituacaoService>()) {
+      Get.lazyPut<CardapioSituacaoService>(() => CardapioSituacaoService(),
           fenix: true);
     }
   }

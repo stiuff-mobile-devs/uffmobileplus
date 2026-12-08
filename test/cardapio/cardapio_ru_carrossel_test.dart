@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_situacao_service.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/campus_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/widgets/cardapio_ru_carrossel.dart';
 
@@ -22,6 +24,10 @@ Future<List<String>> _montar(WidgetTester tester, {int inicial = 0}) async {
 }
 
 void main() {
+  // O selo de situação lê este serviço; no teste, sem Firebase.
+  setUp(() => Get.put(CardapioSituacaoService(conectar: false)));
+  tearDown(Get.reset);
+
   testWidgets('passa sozinho para o próximo RU a cada 5 segundos',
       (tester) async {
     final mudancas = await _montar(tester);

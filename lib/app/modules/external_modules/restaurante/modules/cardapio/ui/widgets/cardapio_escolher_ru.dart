@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 
 import '../../data/models/campus_model.dart';
-import 'cardapio_ui.dart';
+import 'cardapio_situacao_chip.dart';
 
 /// Folha para escolher um RU, com a foto de cada um. Devolve o RU escolhido
 /// ou `null` (fechou sem escolher). Com [obrigatorio], não fecha sem escolha.
@@ -109,10 +109,8 @@ class _OpcaoRu extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              CardapioStatusChip(
-                                aberto: Campus.isActive(
-                                    Campus.getSigla(campus.name)),
-                              ),
+                              CardapioSituacaoChip(
+                                  sigla: Campus.getSigla(campus.name)),
                             ],
                           ),
                         ),

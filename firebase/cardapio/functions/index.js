@@ -22,6 +22,8 @@ const { defineString } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
+const { getRemoteConfig } = require('firebase-admin/remote-config');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 // Valores no arquivo functions/.env (fora do git). Ver .env.example.
 const GRUPOS_HOST = defineString('GDI_GROUPS_HOST');
@@ -120,5 +122,130 @@ exports.syncCardapioClaims = onCall(
     }
 
     return { [CLAIM]: ehNutricionista };
+  },
+);
+
+/**
+ * definirSituacaoRu: uma nutricionista abre ou fecha um RU fora do horário.
+ *
+ * Grava no parâmetro `ru_situacao` (JSON) do Remote Config deste projeto
+ * (cardapioru). O app lê esse parâmetro de graça e recebe a mudança em tempo
+ * real. Cada exceção tem validade (`ate`): vencida, o RU volta ao horário.
+ *
+ * Entrada: { sigla, situacao: 'aberto' | 'fechado' | 'automatico', motivo?, ate? }
+ * - 'automatico' remove a exceção do RU.
+ * - 'fechado' exige motivo. `ate` no futuro e no máximo 30 dias à frente.
+ */
+const PARAM_SITUACAO = 'ru_situacao';
+const SIGLAS = ['gr', 'pv', 're', 've', 'hu'];
+const MAX_DIAS = 30;
+
+function lerSituacoes(template) {
+  const valor = template.parameters[PARAM_SITUACAO]?.defaultValue?.value;
+  if (!valor) return {};
+  try {
+    const dados = JSON.parse(valor);
+    return dados && typeof dados === 'object' && !Array.isArray(dados) ? dados : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+exports.definirSituacaoRu = onCall(
+  { region: 'us-central1', maxInstances: 2 },
+  async (request) => {
+    if (request.auth?.token?.cardapio_admin !== true) {
+      throw new HttpsError('permission-denied', 'Só nutricionistas.');
+    }
+
+    const { sigla, situacao } = request.data || {};
+    if (!SIGLAS.includes(sigla)) {
+      throw new HttpsError('invalid-argument', 'Restaurante inválido.');
+    }
+    if (!['aberto', 'fechado', 'automatico'].includes(situacao)) {
+      throw new HttpsError('invalid-argument', 'Situação inválida.');
+    }
+
+    let entrada = null;
+    if (situacao !== 'automatico') {
+      const motivo = typeof request.data.motivo === 'string'
+        ? request.data.motivo.trim().slice(0, 120)
+        : '';
+      if (situacao === 'fechado' && !motivo) {
+        throw new HttpsError('invalid-argument', 'Informe o motivo.');
+      }
+      const ate = new Date(request.data.ate);
+      const agora = Date.now();
+      if (Number.isNaN(ate.getTime()) || ate.getTime() <= agora ||
+          ate.getTime() > agora + MAX_DIAS * 24 * 60 * 60 * 1000) {
+        throw new HttpsError('invalid-argument', 'Validade inválida.');
+      }
+      // Sem e-mail aqui: o Remote Config é baixado por todos os aparelhos.
+      entrada = {
+        situacao,
+        ate: ate.toISOString(),
+        ...(motivo ? { motivo } : {}),
+      };
+    }
+
+    const rc = getRemoteConfig();
+    // Nova tentativa se outra pessoa publicou no meio (ETag mudou).
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const template = await rc.getTemplate();
+      const situacoes = lerSituacoes(template);
+
+      // Limpa exceções vencidas e aplica a nova.
+      const agora = Date.now();
+      for (const [s, e] of Object.entries(situacoes)) {
+        if (!e || !e.ate || new Date(e.ate).getTime() <= agora) delete situacoes[s];
+      }
+      if (entrada) {
+        situacoes[sigla] = entrada;
+      } else {
+        delete situacoes[sigla];
+      }
+
+      template.parameters[PARAM_SITUACAO] = {
+        defaultValue: { value: JSON.stringify(situacoes) },
+        valueType: 'JSON',
+        description: 'Exceções de aberto/fechado dos RUs (app UFF Mobile Plus). ' +
+          'Gravado pela função definirSituacaoRu: não editar à mão.',
+      };
+
+      try {
+        await rc.validateTemplate(template);
+        await rc.publishTemplate(template);
+        // Auditoria (quem mudou): coleção que só a função grava e só o
+        // console lê (as regras bloqueiam coleções não listadas).
+        // A situação já foi publicada: falha aqui não vira erro para o app.
+        try {
+          await getFirestore().collection('situacao_ru_historico').add({
+            sigla,
+            situacao,
+            motivo: entrada?.motivo ?? null,
+            ate: entrada?.ate ?? null,
+            por: normalizar(request.auth.token.email),
+            em: FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          logger.error('Falha ao gravar o histórico da situação do RU', {
+            sigla, motivo: String(e.code || e.message || e),
+          });
+        }
+        // Sem e-mail no log: só o que mudou.
+        logger.info('Situação do RU alterada', { sigla, situacao });
+        return { ok: true };
+      } catch (e) {
+        const conflito = String(e.code || e.message || '').includes('etag') ||
+          String(e.code || '').includes('failed-precondition');
+        if (!conflito || tentativa === 3) {
+          logger.error('Falha ao publicar a situação do RU', {
+            sigla, motivo: String(e.code || e.message || e),
+          });
+          throw new HttpsError('internal', 'Não foi possível salvar.');
+        }
+      }
+    }
+    throw new HttpsError('internal', 'Não foi possível salvar.');
   },
 );

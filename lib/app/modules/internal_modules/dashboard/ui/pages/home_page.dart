@@ -851,6 +851,17 @@ class _CampusMealContent extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (data.motivoSituacao != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              data.motivoSituacao!,
+              style: HomeSectionCard.secondaryText.copyWith(
+                color: isOpen ? Colors.greenAccent.shade100 : Colors.red.shade100,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         const SizedBox(height: 6),
         if (items.isEmpty)
           Text(

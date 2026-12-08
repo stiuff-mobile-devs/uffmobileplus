@@ -13,6 +13,7 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/controlle
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/campus_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/meal_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_service.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_situacao_service.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/discipline_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/weekday_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/repository/study_plan_repository.dart';
@@ -39,6 +40,8 @@ class HomePageController extends GetxController {
   late ExternalModulesController _externalModulesController;
   late RestaurantModulesController _restaurantModulesController;
   late CardapioService _cardapioService;
+  late CardapioSituacaoService _situacaoService;
+  Worker? _situacaoWorker;
   Worker? _cardapioWorker;
   Worker? _favoritoWorker;
 
@@ -87,6 +90,7 @@ class HomePageController extends GetxController {
     _externalModulesController = Get.find<ExternalModulesController>();
     _restaurantModulesController = Get.find<RestaurantModulesController>();
     _cardapioService = Get.find<CardapioService>();
+    _situacaoService = Get.find<CardapioSituacaoService>();
     _layoutService = Get.find<ResponsiveLayoutService>();
     _externalModulesServices = Get.find<ExternalModulesServices>();
     await _externalModulesServices.initialize();
@@ -318,6 +322,11 @@ class HomePageController extends GetxController {
       _cardapioService.ruFavorito,
       (_) => _atualizarCardDoRestaurante(),
     );
+    // Nutricionista abriu/fechou um RU: chega em tempo real, sem leitura.
+    _situacaoWorker ??= ever(
+      _situacaoService.excecoes,
+      (_) => _atualizarCardDoRestaurante(),
+    );
     try {
       await _cardapioService.lerCacheLocal();
       await _atualizarCardDoRestaurante();
@@ -400,10 +409,14 @@ class HomePageController extends GetxController {
       }
     }
 
+    // Situação efetiva: horário ou exceção definida pelas nutricionistas.
+    final situacao = _situacaoService.situacao(sigla);
     return TodayCampusMeal(
       campus: campus,
-      shiftLabel: Campus.isActive(sigla) ? mealShift : null,
+      shiftLabel:
+          situacao.aberto ? (mealShift ?? 'aberto'.tr) : null,
       meal: todaysMeal,
+      motivoSituacao: situacao.motivo,
     );
   }
 
@@ -744,6 +757,7 @@ class HomePageController extends GetxController {
     _servicesWorker.dispose();
     _cardapioWorker?.dispose();
     _favoritoWorker?.dispose();
+    _situacaoWorker?.dispose();
     super.onClose();
   }
 }
@@ -785,10 +799,14 @@ class TodayCampusMeal {
   final String? shiftLabel;
   final MealModel? meal;
 
+  /// Motivo de uma exceção de situação (ex.: "Fechado para manutenção").
+  final String? motivoSituacao;
+
   const TodayCampusMeal({
     required this.campus,
     required this.shiftLabel,
     required this.meal,
+    this.motivoSituacao,
   });
 }
 

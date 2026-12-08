@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/models/campus_model.dart';
+import 'cardapio_situacao_chip.dart';
 import 'cardapio_ui.dart';
 
 /// Fotos dos RUs em carrossel: arrastar para o lado ou tocar nas setas troca
@@ -240,7 +241,6 @@ class _Foto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aberto = Campus.isActive(Campus.getSigla(campus.name));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -282,7 +282,10 @@ class _Foto extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              CardapioStatusChip(aberto: aberto),
+              CardapioSituacaoChip(
+                sigla: Campus.getSigla(campus.name),
+                centralizado: true,
+              ),
             ],
           ),
         ),

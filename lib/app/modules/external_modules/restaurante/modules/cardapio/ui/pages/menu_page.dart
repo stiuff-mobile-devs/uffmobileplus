@@ -12,6 +12,7 @@ import '../widgets/cardapio_refresh_button.dart';
 import '../widgets/cardapio_escolher_ru.dart';
 import '../widgets/cardapio_ru_carrossel.dart';
 import '../widgets/cardapio_ui.dart';
+import '../widgets/ru_situacao_sheet.dart';
 import 'cardapio_historico_page.dart';
 import 'details_page.dart';
 import 'meal_form_page.dart';
@@ -92,6 +93,13 @@ class _MenuPageState extends State<MenuPage> {
               ),
             ),
             acoes: [
+              // Só nutricionistas: abrir/fechar o RU fora do horário.
+              if (controller.isAdmin)
+                IconButton(
+                  tooltip: 'ru_situacao_acao'.tr,
+                  onPressed: () => alterarSituacaoRu(context, _campus),
+                  icon: const Icon(Icons.storefront_outlined),
+                ),
               IconButton(
                 tooltip: 'historico_cardapio'.tr,
                 onPressed: () => Get.to(

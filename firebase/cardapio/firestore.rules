@@ -7,6 +7,8 @@ rules_version = '2';
 //   gravado pela Cloud Function `syncCardapioClaims` a partir do grupo Google
 //   administradores-cardapio.proaes@id.uff.br.
 // - Tudo o que não estiver listado aqui fica bloqueado.
+//   Ex.: `situacao_ru_historico` (auditoria da situação dos RUs) só é gravada
+//   pela Cloud Function (Admin SDK ignora as regras) e lida no console.
 //
 // ANTES DE PUBLICAR:
 // 1. A função `syncCardapioClaims` precisa estar publicada.

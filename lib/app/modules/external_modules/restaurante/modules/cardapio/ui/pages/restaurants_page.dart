@@ -9,6 +9,7 @@ import '../../services/cardapio_service.dart';
 import '../../utils/cardapio_app_bar.dart';
 import '../../utils/cardapio_janela.dart';
 import '../widgets/cardapio_escolher_ru.dart';
+import '../widgets/cardapio_situacao_chip.dart';
 import '../widgets/cardapio_ru_carrossel.dart';
 import '../widgets/cardapio_ui.dart';
 import 'meal_form_page.dart';
@@ -219,7 +220,6 @@ class _FaixaRu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final aberto = Campus.isActive(Campus.getSigla(campus.name));
     // A próxima que ainda não acabou; se todas de hoje acabaram, a última do
     // dia (marcada como encerrada).
     final agora = DateTime.now();
@@ -314,7 +314,8 @@ class _FaixaRu extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              CardapioStatusChip(aberto: aberto),
+                              CardapioSituacaoChip(
+                                  sigla: Campus.getSigla(campus.name)),
                               const SizedBox(height: 8),
                               Text(
                                 proxima == null

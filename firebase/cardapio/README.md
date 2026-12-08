@@ -54,3 +54,20 @@ Publique as regras **apenas quando** a versão do app com a sincronização esti
    - escrita autenticado com o token contendo `{"cardapio_admin": true}` → permitido;
    - exclusão em `meals/qualquer` → negado.
 3. Publique: `firebase deploy --only firestore:rules` (de dentro de `firebase/cardapio/`) ou cole o conteúdo de `firestore.rules` no console.
+
+## Situação dos RUs (aberto/fechado fora do horário)
+
+O selo aberto/fechado segue o horário fixo do app. Uma nutricionista pode abrir ou fechar um RU até uma data (feriado, manutenção, evento) pelo botão de loja na tela do RU.
+
+- **Onde fica:** parâmetro `ru_situacao` (JSON) do **Remote Config deste projeto (cardapioru)**. O app lê de graça, sem limite, e recebe as mudanças em tempo real.
+- **Quem grava:** a função `definirSituacaoRu`, que exige o claim `cardapio_admin`. O app não consegue gravar no Remote Config sozinho.
+- **Validade:** toda exceção tem `ate`. Vencida, o RU volta ao horário, e a função apaga as vencidas a cada gravação.
+- **Auditoria:** quem mudou, o quê e quando fica na coleção `situacao_ru_historico` do Firestore, que só a função grava e só o console lê. O e-mail **não** vai para o Remote Config, porque todos os aparelhos baixam esse valor.
+- **Não edite `ru_situacao` à mão** no console. Se precisar, use o formato `{"gr": {"situacao": "fechado", "motivo": "...", "ate": "2026-12-10T23:59:00-03:00"}}`.
+
+**Configuração (uma vez, antes do deploy):**
+1. No console do Google Cloud do projeto `cardapioru-ddc0d`, ative a **Firebase Remote Config API** e a **Firebase Remote Config Realtime API**.
+2. Em IAM, dê à conta de serviço das funções (`<número-do-projeto>-compute@developer.gserviceaccount.com`) o papel **Firebase Remote Config Admin**.
+3. `firebase deploy --only functions` (publica as duas funções).
+
+**Teste:** feche o Gragoatá pelo app como nutricionista. No console, veja `ru_situacao` mudar em Remote Config e o registro novo em `situacao_ru_historico`. Em outro aparelho com o app aberto, o selo deve virar "Fechado" com o motivo em segundos.
