@@ -89,6 +89,11 @@ class _CardapioCampoPratoState extends State<CardapioCampoPrato> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RawAutocomplete<String>(
+            // Recomeça quando as sugestões chegam do servidor: o
+            // RawAutocomplete só recalcula as opções quando o texto muda, e
+            // a lista do campo vazio (ao tocar) já teria sido calculada sem
+            // elas.
+            key: ObjectKey(widget.sugestoes),
             textEditingController: widget.prato,
             focusNode: _foco,
             optionsBuilder: (valor) =>

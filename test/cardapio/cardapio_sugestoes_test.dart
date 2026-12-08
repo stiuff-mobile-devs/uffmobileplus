@@ -48,8 +48,18 @@ void main() {
       });
       expect(s.filtrar(CampoPrato.principal, 'frango'),
           ['Frango assado', 'Strogonoff de frango']);
-      expect(s.filtrar(CampoPrato.principal, ''), isEmpty);
       expect(s.filtrar(CampoPrato.sobremesa, 'fr'), isEmpty);
+    });
+
+    test('campo vazio: todos os pratos, sem repetir, em ordem alfabética', () {
+      final s = SugestoesCardapio(pratos: {
+        'main': {'Strogonoff', 'Feijoada', 'frango', 'Frango', 'Arroz'},
+      });
+      expect(s.filtrar(CampoPrato.principal, ''),
+          ['Arroz', 'Feijoada', anyOf('frango', 'Frango'), 'Strogonoff']);
+      expect(s.filtrar(CampoPrato.principal, '', limiteVazio: 2),
+          ['Arroz', 'Feijoada']);
+      expect(s.filtrar(CampoPrato.sobremesa, ''), isEmpty);
     });
 
     test('toMap → fromMap', () {

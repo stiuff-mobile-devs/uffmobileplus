@@ -98,9 +98,20 @@ class SugestoesCardapio {
   /// Até [limite] pratos do [campo] que contêm [texto] (sem diferenciar
   /// maiúsculas nem acentos). Os que começam com o texto vêm primeiro. Não
   /// sugere o próprio texto já digitado.
-  List<String> filtrar(CampoPrato campo, String texto, {int limite = 8}) {
+  ///
+  /// Campo vazio (acabou de tocar): todos os pratos já usados, em ordem
+  /// alfabética, até [limiteVazio].
+  List<String> filtrar(CampoPrato campo, String texto,
+      {int limite = 8, int limiteVazio = 30}) {
     final busca = normalizar(texto);
-    if (busca.isEmpty) return const [];
+    if (busca.isEmpty) {
+      final vistos = <String>{};
+      final todos = [
+        for (final prato in pratos[campo.chave] ?? const <String>{})
+          if (vistos.add(normalizar(prato))) prato,
+      ]..sort((a, b) => normalizar(a).compareTo(normalizar(b)));
+      return todos.take(limiteVazio).toList();
+    }
     final vistos = <String>{};
     final comeca = <String>[];
     final contem = <String>[];

@@ -286,28 +286,63 @@ class _MealFormWidgetState extends State<MealFormWidget> {
         ),
       );
 
+  /// Chip próprio do formulário. Os chips do Material pegam as cores do tema
+  /// claro do app (fundo branco com texto branco); este fica sempre legível
+  /// no fundo escuro.
   Widget _chip({
     required String label,
     required bool selecionado,
     required VoidCallback onTap,
     Color? cor,
-  }) =>
-      FilterChip(
-        label: Text(label),
-        selected: selecionado,
-        onSelected: (_) => onTap(),
-        showCheckmark: true,
-        checkmarkColor: Colors.white,
-        selectedColor: (cor ?? AppColors.mediumBlue()).withValues(alpha: 0.85),
-        backgroundColor: Colors.white.withValues(alpha: 0.08),
-        side: BorderSide(
-          color: selecionado
-              ? Colors.transparent
-              : Colors.white.withValues(alpha: 0.2),
+    IconData? icone,
+    bool destaque = false,
+  }) {
+    final corSelecionado = cor ?? AppColors.mediumBlue();
+    final Color fundo = selecionado
+        ? corSelecionado.withValues(alpha: 0.9)
+        : Colors.white.withValues(alpha: destaque ? 0.0 : 0.10);
+    final Color borda = selecionado
+        ? corSelecionado
+        : (destaque
+            ? AppColors.lightBlue()
+            : Colors.white.withValues(alpha: 0.35));
+    final Color texto = destaque && !selecionado
+        ? AppColors.lightBlue()
+        : Colors.white;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: fundo,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borda, width: 1.2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selecionado || icone != null) ...[
+                Icon(selecionado ? Icons.check_rounded : icone,
+                    size: 18, color: texto),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: texto,
+                  fontSize: 14,
+                  fontWeight: selecionado ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
-        labelStyle: const TextStyle(color: Colors.white),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      );
+      ),
+    );
+  }
 
   void _alternar<T>(RxList<T> lista, T valor) {
     lista.contains(valor) ? lista.remove(valor) : lista.add(valor);
@@ -363,28 +398,20 @@ class _MealFormWidgetState extends State<MealFormWidget> {
           Text('datas'.tr, style: TextStyle(color: AppColors.lightBlue())),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
+            // As datas escolhidas aparecem marcadas; tocar abre o calendário.
             for (final d in dias)
-              Chip(
-                label: Text(
-                  '${d.day.toString().padLeft(2, '0')}/'
-                  '${d.month.toString().padLeft(2, '0')}',
-                ),
-                labelStyle: const TextStyle(color: Colors.white),
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+              _chip(
+                label: '${d.day.toString().padLeft(2, '0')}/'
+                    '${d.month.toString().padLeft(2, '0')}',
+                selecionado: true,
+                onTap: () => controller.selecionarDias(context),
               ),
-            ActionChip(
-              avatar: Icon(Icons.edit_calendar_outlined,
-                  color: AppColors.lightBlue(), size: 18),
-              label: Text('escolher_datas'.tr),
-              labelStyle: TextStyle(color: AppColors.lightBlue()),
-              backgroundColor: Colors.transparent,
-              side: BorderSide(color: AppColors.lightBlue()),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              onPressed: () => controller.selecionarDias(context),
+            _chip(
+              label: 'escolher_datas'.tr,
+              selecionado: false,
+              destaque: true,
+              icone: Icons.edit_calendar_outlined,
+              onTap: () => controller.selecionarDias(context),
             ),
           ]),
         ],
