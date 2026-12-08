@@ -10,6 +10,10 @@ import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/model
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/controller/home_page_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/ui/widgets/home_section_card.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/widgets/cardapio_ui.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/ui/widgets/cardapio_situacao_chip.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/meal_model.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/campus_model.dart';
 import 'package:uffmobileplus/app/utils/color_pallete.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/utils/custom_drawer.dart';
 import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
@@ -836,39 +840,68 @@ class _CampusMealContent extends StatelessWidget {
     final items = [meal?.main, meal?.garnish, meal?.side]
         .whereType<String>()
         .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
+        .where((item) => item.isNotEmpty && item != '-')
         .toList();
-    final isOpen = data.shiftLabel != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '${data.campus.name} · ${isOpen ? data.shiftLabel! : 'fechado'.tr}',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (data.motivoSituacao != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              data.motivoSituacao!,
-              style: HomeSectionCard.secondaryText.copyWith(
-                color: isOpen ? Colors.greenAccent.shade100 : Colors.red.shade100,
-                fontWeight: FontWeight.w600,
+        // Linha 1: o RU e a situação (aberto/fechado, "abre às", motivo).
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  data.campus.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 2,
+              child: Align(
+                alignment: Alignment.topRight,
+                child: CardapioSituacaoChip(
+                  sigla: Campus.getSigla(data.campus.name),
+                  linhasMotivo: 2,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Linha 2: a próxima refeição (separada da situação do RU).
+        if (meal == null)
+          Text('cardapio_nao_publicado'.tr, style: HomeSectionCard.secondaryText)
+        else ...[
+          Row(
+            children: [
+              Icon(CardapioUi.iconeDoTurno(meal.dataHora),
+                  size: 16, color: AppColors.lightBlue()),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'proxima_refeicao'.trParams({'refeicao': _quando(meal)}),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.lightBlue(),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
-        const SizedBox(height: 6),
-        if (items.isEmpty)
-          Text(
-            'refeicoes_indisponiveis_refeitorio'.tr,
-            style: HomeSectionCard.secondaryText,
-          )
-        else
           for (final item in items)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -877,8 +910,17 @@ class _CampusMealContent extends StatelessWidget {
                 style: HomeSectionCard.secondaryText.copyWith(height: 1.3),
               ),
             ),
+        ],
       ],
     );
+  }
+
+  /// "Almoço · Hoje · 08/12 11:15".
+  static String _quando(MealModel meal) {
+    final d = meal.dataHora;
+    final hora =
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    return '${CardapioUi.turno(d)} · ${CardapioUi.tituloDoDia(d)} $hora';
   }
 }
 

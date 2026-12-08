@@ -219,7 +219,6 @@
   "dados_indisponiveis": "Datos no disponibles en este momento.",
   "horas_cursadas_status": "@cursada h cursadas de @total h totales",
   "todos_servicos_salvos": "Todos los servicios ya están en su cuadrícula.",
-  "refeicoes_indisponiveis_refeitorio": "Aún no hay comidas disponibles para este comedor.",
   "erro_atualizar_dados_google": "Error al actualizar los datos de Google",
   "login_iduff_titulo": "Inicio de sesión IdUFF",
   "login_iduff_confirmacao_msg": "Será redirigido para iniciar sesión con su cuenta IdUFF. Su matrícula quedará vinculada a este dispositivo.",
@@ -935,5 +934,10 @@
   "ru_situacao_selecionar_todos": "Seleccionar todos",
   "ru_situacao_limpar_selecao": "Limpiar selección",
   "cardapio_info_atualizar_pelo_menu": "Para verificar de nuevo, usa \"Actualizar tus datos de Google\" en el menú.",
-  "cardapio_info_versao_cardapio": "Versión del menú"
+  "cardapio_info_versao_cardapio": "Versión del menú",
+  "abre_as": "abre a las @hora",
+  "abre_amanha_as": "abre mañana a las @hora",
+  "abre_dia_as": "abre el @dia a las @hora",
+  "proxima_refeicao": "Próxima: @refeicao",
+  "cardapio_nao_publicado": "Menú aún no publicado."
 }

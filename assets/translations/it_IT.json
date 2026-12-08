@@ -219,7 +219,6 @@
   "dados_indisponiveis": "Dati non disponibili al momento.",
   "horas_cursadas_status": "@cursada h completate su @total h totali",
   "todos_servicos_salvos": "Tutti i servizi sono già nella tua griglia.",
-  "refeicoes_indisponiveis_refeitorio": "Nessun pasto ancora disponibile per questa mensa.",
   "erro_atualizar_dados_google": "Errore nell'aggiornamento dei dati Google",
   "login_iduff_titulo": "Accesso IdUFF",
   "login_iduff_confirmacao_msg": "Verrai reindirizzato per accedere con il tuo account IdUFF. La tua matricola verrà collegata a questo dispositivo.",
@@ -935,5 +934,10 @@
   "ru_situacao_selecionar_todos": "Seleziona tutti",
   "ru_situacao_limpar_selecao": "Annulla selezione",
   "cardapio_info_atualizar_pelo_menu": "Per verificare di nuovo, usa \"Aggiorna i tuoi dati Google\" nel menu.",
-  "cardapio_info_versao_cardapio": "Versione del menù"
+  "cardapio_info_versao_cardapio": "Versione del menù",
+  "abre_as": "apre alle @hora",
+  "abre_amanha_as": "apre domani alle @hora",
+  "abre_dia_as": "apre @dia alle @hora",
+  "proxima_refeicao": "Prossimo: @refeicao",
+  "cardapio_nao_publicado": "Menù non ancora pubblicato."
 }

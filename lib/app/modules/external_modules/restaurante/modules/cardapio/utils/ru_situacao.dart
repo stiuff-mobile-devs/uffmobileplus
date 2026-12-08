@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../data/models/campus_model.dart';
+
 /// Exceção de situação de um RU, definida por uma nutricionista: vale até
 /// [ate] e, depois disso, o RU volta a seguir o horário.
 class ExcecaoRu {
@@ -10,8 +12,14 @@ class ExcecaoRu {
   const ExcecaoRu({required this.aberto, required this.ate, this.motivo});
 }
 
-/// Situação que a tela mostra.
-typedef SituacaoRu = ({bool aberto, String? motivo, bool excecao});
+/// Situação que a tela mostra. [abreEm] só vem quando está fechado pelo
+/// horário (sem exceção): é a próxima abertura.
+typedef SituacaoRu = ({
+  bool aberto,
+  String? motivo,
+  bool excecao,
+  DateTime? abreEm,
+});
 
 /// Regras puras da situação aberto/fechado dos RUs.
 ///
@@ -52,7 +60,8 @@ class RuSituacaoRegras {
   }
 
   /// Situação efetiva: exceção válida (com [ExcecaoRu.ate] no futuro) vence;
-  /// sem ela, [pelHorario] (o `Campus.isActive` de quem chama).
+  /// sem ela, [pelHorario] (o `Campus.isActive` de quem chama). Fechado pelo
+  /// horário traz a próxima abertura em `abreEm`.
   static SituacaoRu efetiva({
     required String sigla,
     required DateTime agora,
@@ -61,8 +70,38 @@ class RuSituacaoRegras {
   }) {
     final excecao = excecoes[sigla];
     if (excecao != null && agora.isBefore(excecao.ate)) {
-      return (aberto: excecao.aberto, motivo: excecao.motivo, excecao: true);
+      return (
+        aberto: excecao.aberto,
+        motivo: excecao.motivo,
+        excecao: true,
+        abreEm: null,
+      );
     }
-    return (aberto: pelHorario, motivo: null, excecao: false);
+    return (
+      aberto: pelHorario,
+      motivo: null,
+      excecao: false,
+      abreEm: pelHorario ? null : proximaAbertura(sigla, agora),
+    );
+  }
+
+  /// Próximo início de turno (almoço, depois jantar) depois de [agora], nos
+  /// próximos 7 dias, pulando sábado e domingo (como `Campus.isActive`).
+  /// `null` se o RU não tiver horário conhecido.
+  static DateTime? proximaAbertura(String sigla, DateTime agora) {
+    for (var dias = 0; dias <= 7; dias++) {
+      final dia = DateTime(agora.year, agora.month, agora.day + dias);
+      if (dia.weekday == DateTime.saturday || dia.weekday == DateTime.sunday) {
+        continue;
+      }
+      for (final almoco in const [true, false]) {
+        final inicio = Campus.inicioDoTurno(sigla, almoco: almoco);
+        if (inicio == null) continue;
+        final abertura =
+            DateTime(dia.year, dia.month, dia.day, inicio.hora, inicio.minuto);
+        if (abertura.isAfter(agora)) return abertura;
+      }
+    }
+    return null;
   }
 }

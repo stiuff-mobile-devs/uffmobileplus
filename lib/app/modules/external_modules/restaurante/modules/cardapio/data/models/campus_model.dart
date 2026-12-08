@@ -74,9 +74,17 @@ class Campus {
   /// aquele turno (ex.: Reitoria não tem jantar). [almoco] = `true` para o
   /// almoço. Vem dos horários de [getSchedule].
   static ({int hora, int minuto})? fimDoTurno(String sigla,
-      {required bool almoco}) {
-    final schedule = getSchedule(sigla);
-    final texto = schedule[almoco ? 1 : 3];
+          {required bool almoco}) =>
+      _horaDoHorario(sigla, almoco ? 1 : 3);
+
+  /// Hora e minuto em que o turno começa no RU, ou `null` se o RU não serve
+  /// aquele turno. Vem dos horários de [getSchedule].
+  static ({int hora, int minuto})? inicioDoTurno(String sigla,
+          {required bool almoco}) =>
+      _horaDoHorario(sigla, almoco ? 0 : 2);
+
+  static ({int hora, int minuto})? _horaDoHorario(String sigla, int indice) {
+    final texto = getSchedule(sigla)[indice];
     if (texto == 'null' || texto.length < 16) return null;
     final hora = int.tryParse(texto.substring(11, 13));
     final minuto = int.tryParse(texto.substring(14, 16));

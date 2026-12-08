@@ -29,16 +29,18 @@ class CardapioSituacaoChip extends StatelessWidget {
       service.excecoes.value;
       final situacao = service.situacao(sigla);
       final motivo = situacao.motivo;
-      if (!mostrarMotivo || motivo == null) {
-        return CardapioStatusChip(aberto: situacao.aberto);
-      }
+      final selo = CardapioStatusChip(
+        aberto: situacao.aberto,
+        detalhe: textoAbertura(situacao.abreEm, DateTime.now()),
+      );
+      if (!mostrarMotivo || motivo == null) return selo;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: centralizado
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [
-          CardapioStatusChip(aberto: situacao.aberto),
+          selo,
           const SizedBox(height: 4),
           Text(
             motivo,
@@ -57,4 +59,24 @@ class CardapioSituacaoChip extends StatelessWidget {
       );
     });
   }
+}
+
+/// "abre às 11:15", "abre amanhã às 12:00" ou "abre segunda às 11:15".
+/// `null` quando não há próxima abertura a mostrar.
+String? textoAbertura(DateTime? abreEm, DateTime agora) {
+  if (abreEm == null) return null;
+  final hora = '${abreEm.hour.toString().padLeft(2, '0')}:'
+      '${abreEm.minute.toString().padLeft(2, '0')}';
+  final hoje = DateTime(agora.year, agora.month, agora.day);
+  final dias =
+      DateTime(abreEm.year, abreEm.month, abreEm.day).difference(hoje).inDays;
+  if (dias <= 0) return 'abre_as'.trParams({'hora': hora});
+  if (dias == 1) return 'abre_amanha_as'.trParams({'hora': hora});
+  // No meio da frase o dia vai em minúscula, menos em alemão (Montag).
+  final dia = CardapioUi.diaDaSemana(abreEm);
+  final alemao = Get.locale?.languageCode == 'de';
+  return 'abre_dia_as'.trParams({
+    'dia': alemao ? dia : dia.toLowerCase(),
+    'hora': hora,
+  });
 }

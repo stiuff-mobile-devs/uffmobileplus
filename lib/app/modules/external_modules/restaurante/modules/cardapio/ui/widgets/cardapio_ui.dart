@@ -142,7 +142,10 @@ class CardapioCard extends StatelessWidget {
 class CardapioStatusChip extends StatelessWidget {
   final bool aberto;
 
-  const CardapioStatusChip({super.key, required this.aberto});
+  /// Complemento no próprio selo (ex.: "abre às 11:15").
+  final String? detalhe;
+
+  const CardapioStatusChip({super.key, required this.aberto, this.detalhe});
 
   @override
   Widget build(BuildContext context) {
@@ -163,12 +166,18 @@ class CardapioStatusChip extends StatelessWidget {
             decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            (aberto ? 'aberto' : 'fechado').tr,
-            style: TextStyle(
-              color: cor,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              detalhe == null
+                  ? (aberto ? 'aberto' : 'fechado').tr
+                  : '${(aberto ? 'aberto' : 'fechado').tr} · $detalhe',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: cor,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

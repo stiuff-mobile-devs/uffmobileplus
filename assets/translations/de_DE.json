@@ -219,7 +219,6 @@
   "dados_indisponiveis": "Daten derzeit nicht verfügbar.",
   "horas_cursadas_status": "@cursada Std. absolviert von @total Std. gesamt",
   "todos_servicos_salvos": "Alle Dienste befinden sich bereits in Ihrem Raster.",
-  "refeicoes_indisponiveis_refeitorio": "Für diese Mensa sind noch keine Mahlzeiten verfügbar.",
   "erro_atualizar_dados_google": "Fehler beim Aktualisieren der Google-Daten",
   "login_iduff_titulo": "IdUFF-Anmeldung",
   "login_iduff_confirmacao_msg": "Sie werden weitergeleitet, um sich mit Ihrem IdUFF-Konto anzumelden. Ihre Matrikelnummer wird mit diesem Gerät verknüpft.",
@@ -935,5 +934,10 @@
   "ru_situacao_selecionar_todos": "Alle auswählen",
   "ru_situacao_limpar_selecao": "Auswahl aufheben",
   "cardapio_info_atualizar_pelo_menu": "Zum erneuten Prüfen nutze „Google-Daten aktualisieren“ im Menü.",
-  "cardapio_info_versao_cardapio": "Speiseplan-Version"
+  "cardapio_info_versao_cardapio": "Speiseplan-Version",
+  "abre_as": "öffnet um @hora",
+  "abre_amanha_as": "öffnet morgen um @hora",
+  "abre_dia_as": "öffnet @dia um @hora",
+  "proxima_refeicao": "Nächste: @refeicao",
+  "cardapio_nao_publicado": "Speiseplan noch nicht veröffentlicht."
 }

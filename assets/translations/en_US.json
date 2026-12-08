@@ -219,7 +219,6 @@
   "dados_indisponiveis": "Data unavailable at the moment.",
   "horas_cursadas_status": "@cursada h completed out of @total h total",
   "todos_servicos_salvos": "All services are already in your grid.",
-  "refeicoes_indisponiveis_refeitorio": "No meals available yet for this cafeteria.",
   "erro_atualizar_dados_google": "Error updating Google data",
   "login_iduff_titulo": "IdUFF Login",
   "login_iduff_confirmacao_msg": "You will be redirected to sign in with your IdUFF account. Your student ID will be linked to this device.",
@@ -935,5 +934,10 @@
   "ru_situacao_selecionar_todos": "Select all",
   "ru_situacao_limpar_selecao": "Clear selection",
   "cardapio_info_atualizar_pelo_menu": "To check again, use \"Update your Google data\" in the menu.",
-  "cardapio_info_versao_cardapio": "Menu version"
+  "cardapio_info_versao_cardapio": "Menu version",
+  "abre_as": "opens at @hora",
+  "abre_amanha_as": "opens tomorrow at @hora",
+  "abre_dia_as": "opens @dia at @hora",
+  "proxima_refeicao": "Next: @refeicao",
+  "cardapio_nao_publicado": "Menu not published yet."
 }

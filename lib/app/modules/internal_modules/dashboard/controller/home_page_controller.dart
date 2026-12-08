@@ -14,6 +14,7 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/c
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/data/models/meal_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_service.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_situacao_service.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/utils/cardapio_janela.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/discipline_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/models/weekday_model.dart';
 import 'package:uffmobileplus/app/modules/external_modules/study_plan/data/repository/study_plan_repository.dart';
@@ -362,62 +363,19 @@ class HomePageController extends GetxController {
     }
   }
 
+  /// Próxima refeição publicada do RU (a mesma regra do carrossel do
+  /// cardápio): hoje, enquanto o turno não acabou; senão a do próximo dia com
+  /// cardápio. A situação aberto/fechado é do selo (`CardapioSituacaoChip`).
   TodayCampusMeal _campusMealFromCache(Campus campus) {
     final sigla = Campus.getSigla(campus.name);
-    final now = DateTime.now();
-
-    MealModel? todaysMeal;
-    String? mealShift;
-
-    final todayMeals = _cardapioService.refeicoesDoRu(sigla).where((meal) {
-      final mealDate = meal.dataHoraOuNull;
-      if (mealDate == null) return false;
-      return mealDate.year == now.year &&
-          mealDate.month == now.month &&
-          mealDate.day == now.day;
-    }).toList();
-
-    if (todayMeals.isNotEmpty) {
-      final schedule = Campus.getSchedule(sigla);
-
-      for (final m in todayMeals) {
-        final d = m.dataHora;
-        DateTime endTime;
-
-        if (d.hour < 15) {
-          // Almoço
-          endTime = schedule.length >= 2 && schedule[1] != 'null'
-              ? DateTime.parse(schedule[1])
-              : DateTime(now.year, now.month, now.day, 15, 0);
-        } else {
-          // Jantar
-          endTime = schedule.length >= 4 && schedule[3] != 'null'
-              ? DateTime.parse(schedule[3])
-              : DateTime(now.year, now.month, now.day, 20, 0);
-        }
-
-        if (now.isBefore(endTime)) {
-          todaysMeal = m;
-          break;
-        }
-      }
-
-      final baseDate = todaysMeal?.dataHora ?? now;
-      mealShift = Campus.getShift(baseDate);
-      if (mealShift == 'undefined') {
-        mealShift = (baseDate.hour < 15) ? 'almoco'.tr : 'jantar'.tr;
-      }
-    }
-
-    // Situação efetiva: horário ou exceção definida pelas nutricionistas.
-    final situacao = _situacaoService.situacao(sigla);
-    return TodayCampusMeal(
-      campus: campus,
-      shiftLabel:
-          situacao.aberto ? (mealShift ?? 'aberto'.tr) : null,
-      meal: todaysMeal,
-      motivoSituacao: situacao.motivo,
-    );
+    final agora = DateTime.now();
+    final proxima = _cardapioService.refeicoesDoRu(sigla).firstWhereOrNull(
+          (m) =>
+              m.dataHoraOuNull != null &&
+              CardapioExibicao.aindaVale(m.dataHora, m.campus, agora) &&
+              !CardapioExibicao.encerrada(m.dataHora, m.campus, agora),
+        );
+    return TodayCampusMeal(campus: campus, meal: proxima);
   }
 
   Future<void> _bindServicesCatalog() async {
@@ -796,18 +754,11 @@ class HomeNewsItem {
 
 class TodayCampusMeal {
   final Campus campus;
-  final String? shiftLabel;
+
+  /// Próxima refeição publicada, ou `null` se ainda não há cardápio.
   final MealModel? meal;
 
-  /// Motivo de uma exceção de situação (ex.: "Fechado para manutenção").
-  final String? motivoSituacao;
-
-  const TodayCampusMeal({
-    required this.campus,
-    required this.shiftLabel,
-    required this.meal,
-    this.motivoSituacao,
-  });
+  const TodayCampusMeal({required this.campus, required this.meal});
 }
 
 class DashboardShortcut {

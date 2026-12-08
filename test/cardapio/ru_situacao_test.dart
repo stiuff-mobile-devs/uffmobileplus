@@ -32,6 +32,39 @@ void main() {
     });
   });
 
+  group('RuSituacaoRegras.proximaAbertura', () {
+    test('as datas usadas caem nos dias certos', () {
+      expect(DateTime(2026, 12, 8).weekday, DateTime.tuesday);
+      expect(DateTime(2026, 12, 11).weekday, DateTime.friday);
+    });
+
+    test('antes do almoço: hoje no almoço (Gragoatá 11h15)', () {
+      expect(RuSituacaoRegras.proximaAbertura('gr', DateTime(2026, 12, 8, 9)),
+          DateTime(2026, 12, 8, 11, 15));
+    });
+
+    test('entre almoço e jantar: hoje às 17h', () {
+      expect(
+          RuSituacaoRegras.proximaAbertura('gr', DateTime(2026, 12, 8, 15, 30)),
+          DateTime(2026, 12, 8, 17));
+    });
+
+    test('RU sem jantar, à tarde: amanhã no almoço', () {
+      expect(RuSituacaoRegras.proximaAbertura('re', DateTime(2026, 12, 8, 15)),
+          DateTime(2026, 12, 9, 12));
+    });
+
+    test('sexta à noite: segunda no almoço', () {
+      expect(RuSituacaoRegras.proximaAbertura('pv', DateTime(2026, 12, 11, 20)),
+          DateTime(2026, 12, 14, 12));
+    });
+
+    test('RU desconhecido: sem horário', () {
+      expect(RuSituacaoRegras.proximaAbertura('xx', DateTime(2026, 12, 8, 9)),
+          isNull);
+    });
+  });
+
   group('RuSituacaoRegras.efetiva', () {
     final excecoes = RuSituacaoRegras.lerJson(json);
 
@@ -45,6 +78,8 @@ void main() {
       expect(s.aberto, isFalse);
       expect(s.excecao, isTrue);
       expect(s.motivo, 'Manutenção');
+      // Fechado por exceção mostra o motivo, não o "abre às".
+      expect(s.abreEm, isNull);
     });
 
     test('exceção "aberto" abre fora do horário', () {
@@ -79,6 +114,8 @@ void main() {
       );
       expect(s.aberto, isFalse);
       expect(s.excecao, isFalse);
+      // Fechado pelo horário traz a próxima abertura (HUAP almoço 12h).
+      expect(s.abreEm, DateTime.parse('2026-12-10T12:00:00'));
     });
   });
 }
