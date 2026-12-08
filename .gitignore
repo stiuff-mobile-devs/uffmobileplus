@@ -239,7 +239,3 @@ lib/app/config/secrets.dart
 # Firebase
 google-services.json
 GoogleService-Info.plist
-relatorio_carteirinha_digital.md
-relatorio_choose_profile.md
-relatorio_login_iduff.md
-relatorio_cardapio.md

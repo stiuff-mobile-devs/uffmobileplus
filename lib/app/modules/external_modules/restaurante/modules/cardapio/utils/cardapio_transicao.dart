@@ -10,7 +10,7 @@
 ///
 /// ATENÇÃO: quando a lógica antiga for removida (fim da escrita dupla e da
 /// leitura da `meals`), esta chave e todos os lugares que a usam também
-/// devem sair. Ver `relatorio_cardapio.md`, seção "Transição".
+/// devem sair. Ver `cardapio/relatorio_cardapio.md`, seção "Transição".
 class CardapioTransicao {
   CardapioTransicao._();
 

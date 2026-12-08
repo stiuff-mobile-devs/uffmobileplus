@@ -45,7 +45,7 @@ Para ver os logs: `firebase functions:log`.
 
 ## Publicar as regras (só depois)
 
-Publique as regras **apenas quando** a versão do app com a sincronização estiver nas lojas e as nutricionistas tiverem atualizado. Hoje as regras do projeto estão abertas (`allow read, write: if true`).
+Publique as regras **apenas quando** a versão do app com a sincronização estiver nas lojas e as nutricionistas tiverem atualizado. Até lá, as regras deste arquivo ainda não estão em vigor.
 
 1. No console do Firebase → Firestore → **Dados**, confira se existem outras coleções além de `meals` e `cardapio`. Se existirem, elas precisam de regras próprias antes, senão serão bloqueadas.
 2. No console → Firestore → Regras → **Rules Playground**, teste:
