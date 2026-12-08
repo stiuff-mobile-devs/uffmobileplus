@@ -94,17 +94,18 @@ class CardapioSituacaoService extends GetxService {
         pelHorario: Campus.isActive(sigla),
       );
 
-  /// Define a situação do RU (só nutricionistas; a função confere).
-  /// [situacao]: `aberto`, `fechado` ou `automatico` (volta ao horário).
-  /// Lança em caso de erro ou tempo esgotado; quem chama mostra o aviso.
+  /// Define a situação de um ou mais RUs de uma vez (só nutricionistas; a
+  /// função confere). [situacao]: `aberto`, `fechado` ou `automatico`
+  /// (volta ao horário). Lança em caso de erro ou tempo esgotado; quem chama
+  /// mostra o aviso.
   Future<void> definir({
-    required String sigla,
+    required List<String> siglas,
     required String situacao,
     String? motivo,
     DateTime? ate,
   }) async {
     await _functions.httpsCallable('definirSituacaoRu').call<Object?>({
-      'sigla': sigla,
+      'siglas': siglas,
       'situacao': situacao,
       'motivo': ?motivo,
       if (ate != null) 'ate': ate.toUtc().toIso8601String(),
@@ -112,11 +113,13 @@ class CardapioSituacaoService extends GetxService {
 
     // Mostra na hora para quem mudou (os outros recebem pelo tempo real).
     final novas = Map<String, ExcecaoRu>.from(excecoes.value);
-    if (situacao == 'automatico' || ate == null) {
-      novas.remove(sigla);
-    } else {
-      novas[sigla] =
-          ExcecaoRu(aberto: situacao == 'aberto', ate: ate, motivo: motivo);
+    for (final sigla in siglas) {
+      if (situacao == 'automatico' || ate == null) {
+        novas.remove(sigla);
+      } else {
+        novas[sigla] =
+            ExcecaoRu(aberto: situacao == 'aberto', ate: ate, motivo: motivo);
+      }
     }
     excecoes.value = novas;
   }

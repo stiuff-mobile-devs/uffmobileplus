@@ -57,7 +57,7 @@ Publique as regras **apenas quando** a versão do app com a sincronização esti
 
 ## Situação dos RUs (aberto/fechado fora do horário)
 
-O selo aberto/fechado segue o horário fixo do app. Uma nutricionista pode abrir ou fechar um RU até uma data (feriado, manutenção, evento) pelo botão de loja na tela do RU.
+O selo aberto/fechado segue o horário fixo do app. Uma nutricionista pode abrir ou fechar um ou vários RUs até uma data (feriado, manutenção, evento) em **"?" → Nutricionista → Abrir ou fechar restaurantes**.
 
 - **Onde fica:** parâmetro `ru_situacao` (JSON) do **Remote Config deste projeto (cardapioru)**. O app lê de graça, sem limite, e recebe as mudanças em tempo real.
 - **Quem grava:** a função `definirSituacaoRu`, que exige o claim `cardapio_admin`. O app não consegue gravar no Remote Config sozinho.
@@ -69,5 +69,7 @@ O selo aberto/fechado segue o horário fixo do app. Uma nutricionista pode abrir
 1. No console do Google Cloud do projeto `cardapioru-ddc0d`, ative a **Firebase Remote Config API** e a **Firebase Remote Config Realtime API**.
 2. Em IAM, dê à conta de serviço das funções (`<número-do-projeto>-compute@developer.gserviceaccount.com`) o papel **Firebase Remote Config Admin**.
 3. `firebase deploy --only functions` (publica as duas funções).
+
+**Depois de mudar a função, publique de novo** (`firebase deploy --only functions`): a versão atual recebe uma lista de RUs (`siglas`).
 
 **Teste:** feche o Gragoatá pelo app como nutricionista. No console, veja `ru_situacao` mudar em Remote Config e o registro novo em `situacao_ru_historico`. Em outro aparelho com o app aberto, o selo deve virar "Fechado" com o motivo em segundos.

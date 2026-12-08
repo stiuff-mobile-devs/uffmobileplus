@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 import 'package:uffmobileplus/app/data/services/notification_inbox_service.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/controller/google_groups_controller.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/cardapio/services/cardapio_claims_service.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/dashboard/controller/home_page_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/controller/login_controller.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/google/controller/auth_google_controller.dart';
@@ -84,6 +86,7 @@ class SettingsController extends GetxController {
       final token = await _authGoogleController.getFirebaseIdToken();
       UserGoogleModel? user = await _userDataRepository.getUserGoogleModel();
       await _authGoogleController.getGdiGroupsGoogle(token!, user?.email ?? "", true);
+      await _atualizarNutricionistaCardapio();
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'atualizar dados do google');
       debugPrint('Erro ao atualizar dados do Google: $e');
@@ -91,6 +94,20 @@ class SettingsController extends GetxController {
         'erro_atualizar_dados_google_msg'.tr,
         title: 'erro_atualizar_dados_google'.tr,
       );
+    }
+  }
+
+  /// Refaz no servidor a verificação de nutricionista do cardápio (claim
+  /// `cardapio_admin`), em vez de esperar o cache de 90 dias. Quem entrou ou
+  /// saiu do grupo das nutricionistas passa a ver (ou deixa de ver) as
+  /// opções de publicar na hora.
+  Future<void> _atualizarNutricionistaCardapio() async {
+    final claims = Get.isRegistered<CardapioClaimsService>()
+        ? Get.find<CardapioClaimsService>()
+        : CardapioClaimsService();
+    final nutricionista = await claims.ehNutricionista(forcar: true);
+    if (Get.isRegistered<CardapioGoogleGroupsController>()) {
+      Get.find<CardapioGoogleGroupsController>().isAdmin.value = nutricionista;
     }
   }
 

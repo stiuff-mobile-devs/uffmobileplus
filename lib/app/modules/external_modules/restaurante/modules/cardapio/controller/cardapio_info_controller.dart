@@ -23,7 +23,6 @@ class CardapioInfoController extends GetxController {
 
   /// Data da última verificação de nutricionista salva no aparelho.
   final Rxn<DateTime> verificadoEm = Rxn<DateTime>();
-  final RxBool verificandoNutricionista = false.obs;
 
   /// `true` só para nutricionistas (a seção só aparece para elas).
   Rx<bool?> get nutricionista => _admin.isAdmin;
@@ -62,16 +61,5 @@ class CardapioInfoController extends GetxController {
     if (!mudou) return;
     await _admin.confirmarParaPublicar();
     await atualizarTudo();
-  }
-
-  /// "Verificar de novo": consulta o grupo no servidor.
-  Future<void> verificarNutricionista() async {
-    verificandoNutricionista.value = true;
-    try {
-      await _admin.confirmarParaPublicar();
-      verificadoEm.value = (await _claims.ultimoResultado())?.verificadoEm;
-    } finally {
-      verificandoNutricionista.value = false;
-    }
   }
 }

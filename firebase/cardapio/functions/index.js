@@ -132,7 +132,8 @@ exports.syncCardapioClaims = onCall(
  * (cardapioru). O app lê esse parâmetro de graça e recebe a mudança em tempo
  * real. Cada exceção tem validade (`ate`): vencida, o RU volta ao horário.
  *
- * Entrada: { sigla, situacao: 'aberto' | 'fechado' | 'automatico', motivo?, ate? }
+ * Entrada: { siglas: ['gr', ...], situacao: 'aberto' | 'fechado' | 'automatico',
+ *            motivo?, ate? }   (aceita também `sigla` com um RU só)
  * - 'automatico' remove a exceção do RU.
  * - 'fechado' exige motivo. `ate` no futuro e no máximo 30 dias à frente.
  */
@@ -158,8 +159,12 @@ exports.definirSituacaoRu = onCall(
       throw new HttpsError('permission-denied', 'Só nutricionistas.');
     }
 
-    const { sigla, situacao } = request.data || {};
-    if (!SIGLAS.includes(sigla)) {
+    const dados = request.data || {};
+    const { situacao } = dados;
+    const siglas = Array.isArray(dados.siglas)
+      ? [...new Set(dados.siglas)]
+      : (dados.sigla ? [dados.sigla] : []);
+    if (siglas.length === 0 || !siglas.every((s) => SIGLAS.includes(s))) {
       throw new HttpsError('invalid-argument', 'Restaurante inválido.');
     }
     if (!['aberto', 'fechado', 'automatico'].includes(situacao)) {
@@ -199,10 +204,12 @@ exports.definirSituacaoRu = onCall(
       for (const [s, e] of Object.entries(situacoes)) {
         if (!e || !e.ate || new Date(e.ate).getTime() <= agora) delete situacoes[s];
       }
-      if (entrada) {
-        situacoes[sigla] = entrada;
-      } else {
-        delete situacoes[sigla];
+      for (const sigla of siglas) {
+        if (entrada) {
+          situacoes[sigla] = entrada;
+        } else {
+          delete situacoes[sigla];
+        }
       }
 
       template.parameters[PARAM_SITUACAO] = {
@@ -220,7 +227,7 @@ exports.definirSituacaoRu = onCall(
         // A situação já foi publicada: falha aqui não vira erro para o app.
         try {
           await getFirestore().collection('situacao_ru_historico').add({
-            sigla,
+            siglas,
             situacao,
             motivo: entrada?.motivo ?? null,
             ate: entrada?.ate ?? null,
@@ -229,18 +236,18 @@ exports.definirSituacaoRu = onCall(
           });
         } catch (e) {
           logger.error('Falha ao gravar o histórico da situação do RU', {
-            sigla, motivo: String(e.code || e.message || e),
+            siglas, motivo: String(e.code || e.message || e),
           });
         }
         // Sem e-mail no log: só o que mudou.
-        logger.info('Situação do RU alterada', { sigla, situacao });
+        logger.info('Situação do RU alterada', { siglas, situacao });
         return { ok: true };
       } catch (e) {
         const conflito = String(e.code || e.message || '').includes('etag') ||
           String(e.code || '').includes('failed-precondition');
         if (!conflito || tentativa === 3) {
           logger.error('Falha ao publicar a situação do RU', {
-            sigla, motivo: String(e.code || e.message || e),
+            siglas, motivo: String(e.code || e.message || e),
           });
           throw new HttpsError('internal', 'Não foi possível salvar.');
         }

@@ -8,6 +8,8 @@ import 'package:uffmobileplus/app/utils/ui_components/uri_launcher_helper.dart';
 import '../../../../utils/restaurante_help.dart';
 import '../../controller/cardapio_info_controller.dart';
 import '../../utils/cardapio_app_bar.dart';
+import '../../utils/cardapio_version.dart';
+import 'cardapio_situacao_page.dart';
 
 /// Informações do cardápio (botão "?"), no mesmo molde da tela de
 /// informações da catraca.
@@ -144,7 +146,6 @@ class _CardapioInfoPageState extends State<CardapioInfoPage> {
 
   Widget _nutricionista(CardapioInfoController c) {
     final verificado = c.verificadoEm.value;
-    final verificando = c.verificandoNutricionista.value;
     return _Secao(
       icone: Icons.verified_user_outlined,
       titulo: 'cardapio_info_nutricionista'.tr,
@@ -171,23 +172,23 @@ class _CardapioInfoPageState extends State<CardapioInfoPage> {
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
+          Text(
+            'cardapio_info_atualizar_pelo_menu'.tr,
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
+          ),
+          const SizedBox(height: 14),
+          // Abrir ou fechar RUs fora do horário (um ou vários).
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: verificando ? null : c.verificarNutricionista,
-              icon: verificando
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.sync_rounded),
-              label: Text('cardapio_info_verificar_de_novo'.tr),
-              style: OutlinedButton.styleFrom(
+            child: FilledButton.icon(
+              onPressed: () => Get.to(() => const CardapioSituacaoPage(),
+                  transition: Transition.rightToLeft),
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text('ru_situacao_pagina_titulo'.tr),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.mediumBlue(),
                 foregroundColor: Colors.white,
-                side: BorderSide(color: AppColors.lightBlue()),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
@@ -256,9 +257,18 @@ class _CardapioInfoPageState extends State<CardapioInfoPage> {
     return _Secao(
       icone: Icons.info_outline_rounded,
       titulo: 'versao'.tr,
-      child: _Linha(
-        rotulo: 'cardapio_info_versao_app'.tr,
-        valor: c.versaoApp.isEmpty ? '-' : c.versaoApp,
+      child: Column(
+        children: [
+          _Linha(
+            rotulo: 'cardapio_info_versao_app'.tr,
+            valor: c.versaoApp.isEmpty ? '-' : c.versaoApp,
+          ),
+          const SizedBox(height: 8),
+          _Linha(
+            rotulo: 'cardapio_info_versao_cardapio'.tr,
+            valor: CardapioVersion.current,
+          ),
+        ],
       ),
     );
   }
