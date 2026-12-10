@@ -91,6 +91,7 @@
   "repositorio_institucional": "Repositorio Institucional",
   "internacional": "Internacional",
   "sos": "SOS",
+  "ponto": "Registro de Jornada",
   "sos_descricao": "Envíe una alerta de emergencia con su ubicación actual",
   "sos_sucesso_envio": "¡SOS Enviado con Éxito!",
   "sos_falha_envio": "Fallo al enviar SOS",

@@ -91,6 +91,7 @@
   "repositorio_institucional": "Institutionelles Repositorium",
   "internacional": "International",
   "sos": "SOS",
+  "ponto": "Zeiterfassung",
   "sos_descricao": "Senden Sie einen Notfallalarm mit Ihrem aktuellen Standort",
   "sos_sucesso_envio": "SOS erfolgreich gesendet!",
   "sos_falha_envio": "Fehler beim Senden des SOS",

@@ -66,6 +66,7 @@
   "historia": "History",
   "contato": "Contact",
   "sos": "SOS",
+  "ponto": "Time Clock",
   "sos_descricao": "Send an emergency alert with your current location",
   "sos_sucesso_envio": "SOS sent successfully!",
   "sos_falha_envio": "Failed to send SOS",

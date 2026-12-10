@@ -92,6 +92,17 @@ class ExternalModulesController extends GetxController {
       gdiGroups: null,
     ),
 
+    // Ponto (só servidores): abre o sistema de ponto da UFF no WebView.
+    ExternalModules(
+      iconSrc: 'assets/icons/horarios.svg',
+      subtitle: 'ponto',
+      page: Routes.WEB_VIEW,
+      url: 'https://app.uff.br/ponto/login.jsf',
+      interrogation: false,
+      availableFor: [ProfileTypes.employee],
+      gdiGroups: null,
+    ),
+
     ExternalModules(
       iconSrc: 'assets/icons/uniteve.svg',
       subtitle: 'uniteve',

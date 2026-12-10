@@ -91,6 +91,7 @@
   "repositorio_institucional": "Dépôt Institutionnel",
   "internacional": "International",
   "sos": "SOS",
+  "ponto": "Pointage",
   "sos_descricao": "Envoyez une alerte d'urgence avec votre position actuelle",
   "sos_sucesso_envio": "SOS Envoyé avec Succès !",
   "sos_falha_envio": "Échec de l'envoi du SOS",

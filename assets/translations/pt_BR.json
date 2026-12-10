@@ -85,6 +85,7 @@
   "repositorio_institucional": "Repositório Institucional",
   "internacional": "Internacional",
   "sos": "SOS",
+  "ponto": "Ponto",
   "sos_descricao": "Envie um alerta de emergência com sua localização atual",
   "sos_sucesso_envio": "SOS Enviado com Sucesso!",
   "sos_falha_envio": "Falha ao enviar SOS",
