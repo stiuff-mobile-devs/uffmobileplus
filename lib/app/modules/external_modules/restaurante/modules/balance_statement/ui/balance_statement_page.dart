@@ -24,7 +24,7 @@ class BalanceStatementPage extends GetView<BalanceStatementController> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'atualizar'.tr,
-            onPressed: controller.getUserBalance,
+            onPressed: controller.reloadBalance,
           ),
         ],
       ),
@@ -72,7 +72,7 @@ class BalanceStatementPage extends GetView<BalanceStatementController> {
                       statement: controller.filteredStatement,
                       period: controller.period,
                       hasError: controller.hasError.value,
-                      onRefresh: controller.getUserBalance,
+                      onRefresh: controller.reloadBalance,
                     ),
                   ),
                 ],

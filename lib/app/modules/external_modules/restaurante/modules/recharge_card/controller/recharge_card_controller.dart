@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:uffmobileplus/app/data/services/external_modules_services.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/utils/message_dialogs.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/recharge_card/data/repository/recharge_card_repository.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/conferencia_pagamentos.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/meal_prices.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/google/services/auth_google_service.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
@@ -12,7 +13,8 @@ import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
-class RechargeCardController extends GetxController {
+class RechargeCardController extends GetxController
+    with WidgetsBindingObserver {
   RechargeCardController();
 
   late ExternalModulesServices externalModulesServices;
@@ -111,9 +113,14 @@ class RechargeCardController extends GetxController {
   String paymentUrl = "";
   String userIdUFF = "";
 
+  /// O PagTesouro foi aberto no navegador: ao voltar para o app, confere o
+  /// pagamento e atualiza o saldo.
+  bool _aguardandoPagTesouro = false;
+
   @override
   Future<void> onInit() async {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
     externalModulesServices = Get.find<ExternalModulesServices>();
     await externalModulesServices.initialize();
     userIdUFF = externalModulesServices.getUserIdUFF();
@@ -124,12 +131,52 @@ class RechargeCardController extends GetxController {
     _loadBalance();
   }
 
+  @override
+  void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.onClose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _aguardandoPagTesouro) {
+      _aguardandoPagTesouro = false;
+      _loadBalance();
+    }
+  }
+
+  /// Botão de atualizar da tela. Dentro da trava da conferência, o toque não
+  /// faz nada além do aviso.
+  void reloadBalance() {
+    if (!ConferenciaPagamentos.podeConferir()) {
+      AppPopups.info('saldo_conferido_agora'.tr);
+      return;
+    }
+    _loadBalance();
+  }
+
+  /// Confere as recargas no PagTesouro (se a trava permitir) e lê o saldo.
   Future<void> _loadBalance() async {
     isBalanceLoading.value = true;
     try {
       final token = await externalModulesServices.getAccessToken() ?? "";
-      final balance =
-          await rechargeCardRepository.getUserBalance(userIdUFF, token);
+      final tokenGoogle = await _googleToken();
+
+      if (ConferenciaPagamentos.podeConferir()) {
+        ConferenciaPagamentos.registrar();
+        // Falha aqui não impede a leitura: devolve false e segue.
+        await rechargeCardRepository.refreshPayments(
+          userIdUFF,
+          token,
+          tokenGoogle,
+        );
+      }
+
+      final balance = await rechargeCardRepository.getUserBalance(
+        userIdUFF,
+        token,
+        tokenGoogle,
+      );
       currentBalance.value = balance.currentBalance ?? "";
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'carregar saldo na tela de recarga');
@@ -137,6 +184,20 @@ class RechargeCardController extends GetxController {
       currentBalance.value = "";
     } finally {
       isBalanceLoading.value = false;
+    }
+  }
+
+  /// Token Google para o SCTM. Sem ele o saldo ainda é lido (como antes),
+  /// então falha ou demora viram texto vazio.
+  Future<String> _googleToken() async {
+    try {
+      return await _authGoogle
+              .getFirebaseIdToken()
+              .timeout(const Duration(seconds: 10)) ??
+          "";
+    } catch (e) {
+      debugPrint('Sem token Google para o saldo: $e');
+      return "";
     }
   }
 
@@ -185,6 +246,8 @@ class RechargeCardController extends GetxController {
     }
 
     isLoading.value = true;
+    // Sem isso, uma falha reaproveitaria o link da recarga anterior.
+    paymentUrl = "";
     String userAcessToken =
         await externalModulesServices.getAccessToken() ?? "";
     try {
@@ -205,13 +268,15 @@ class RechargeCardController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-    Get.toNamed(Routes.RECHARGE_CARD_PAY);
+    // Só abre a tela do PagTesouro quando o link foi gerado.
+    if (paymentUrl.isNotEmpty) Get.toNamed(Routes.RECHARGE_CARD_PAY);
   }
 
   void launchPaymentUrl(String url, BuildContext context) async {
     final uri = Uri.tryParse(url);
 
     if (uri != null && url.isNotEmpty && await canLaunchUrl(uri)) {
+      _aguardandoPagTesouro = true;
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (context.mounted) Navigator.pop(context);
     } else {

@@ -6,11 +6,13 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:uffmobileplus/app/data/services/external_modules_services.dart';
 import 'package:uffmobileplus/app/data/services/screen_protector_service.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/data/repository/pay_restaurant_repository.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/conferencia_pagamentos.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/meal_prices.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/utils/message_dialogs.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/google/services/auth_google_service.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
 import 'package:uffmobileplus/app/utils/uff_bond_ids.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
 class PayRestaurantController extends GetxController {
@@ -64,8 +66,13 @@ class PayRestaurantController extends GetxController {
     super.onInit();
   }
 
-  /// Rebusca saldo e perfil (botão de atualizar da tela).
+  /// Rebusca saldo e perfil (botão de atualizar da tela). Dentro da trava
+  /// da conferência, o toque não faz nada além do aviso.
   void reloadData() {
+    if (!ConferenciaPagamentos.podeConferir()) {
+      AppPopups.info('saldo_conferido_agora'.tr);
+      return;
+    }
     _loadProfile();
     getUserBalance();
   }
@@ -101,8 +108,11 @@ class PayRestaurantController extends GetxController {
   bool get showRechargeButton =>
       forceShowRechargeButton || isBalanceInsufficient;
 
-  void goToRecharge() {
-    Get.toNamed(Routes.RECHARGE_CARD);
+  /// Abre a Recarga e, na volta, atualiza o saldo (a recarga pode ter sido
+  /// paga nesse meio-tempo).
+  Future<void> goToRecharge() async {
+    await Get.toNamed(Routes.RECHARGE_CARD);
+    getUserBalance();
   }
 
   void goToPaymentHelpScreen() {
@@ -172,16 +182,31 @@ class PayRestaurantController extends GetxController {
     goToPaymentTicket();
   }
 
-  void getUserBalance() async {
+  /// Confere as recargas no PagTesouro (se a trava permitir) e lê o saldo.
+  Future<void> getUserBalance() async {
     isLoading.value = true;
-    String userAcessToken =
-        await externalModulesServices.getAccessToken() ?? "";
 
     try {
-      var userBalance = await Future.wait([
-        payRestaurantRepository.getUserBalance(userIdUFF, userAcessToken),
-      ]);
-      currentBalance.value = userBalance[0].currentBalance ?? "Erro";
+      final userAcessToken =
+          await externalModulesServices.getAccessToken() ?? "";
+      final tokenGoogle = await _googleToken();
+
+      if (ConferenciaPagamentos.podeConferir()) {
+        ConferenciaPagamentos.registrar();
+        // Falha aqui não impede a leitura: devolve false e segue.
+        await payRestaurantRepository.refreshPayments(
+          userIdUFF,
+          userAcessToken,
+          tokenGoogle,
+        );
+      }
+
+      final userBalance = await payRestaurantRepository.getUserBalance(
+        userIdUFF,
+        userAcessToken,
+        googleToken: tokenGoogle,
+      );
+      currentBalance.value = userBalance.currentBalance ?? "Erro";
     } catch (e, s) {
       CrashReporter.recordError(e, s, reason: 'carregar saldo do cartão do restaurante');
       currentBalance.value = "Erro";
@@ -190,6 +215,20 @@ class PayRestaurantController extends GetxController {
     }
   }
   
+  /// Token Google para o SCTM. Sem ele o saldo ainda é lido (como antes),
+  /// então falha ou demora viram texto vazio.
+  Future<String> _googleToken() async {
+    try {
+      return await _authGoogle
+              .getFirebaseIdToken()
+              .timeout(const Duration(seconds: 10)) ??
+          "";
+    } catch (e) {
+      debugPrint('Sem token Google para o saldo: $e');
+      return "";
+    }
+  }
+
   Future<void> _setMaxBrightness() async {
     try {
       await ScreenBrightness().setApplicationScreenBrightness(1.0);

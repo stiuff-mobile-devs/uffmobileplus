@@ -29,6 +29,11 @@ class RechargeCardPage extends GetView<RechargeCardController> {
               onChanged: controller.setSelectedPrice,
             ),
           ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'atualizar'.tr,
+            onPressed: controller.reloadBalance,
+          ),
         ],
       ),
       body: Obx(

@@ -5,10 +5,12 @@ import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/b
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/data/model/card_transaction.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/data/model/user_balance.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/modules/pay_restaurant/utils/constants.dart';
+import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/conferencia_pagamentos.dart';
 import 'package:uffmobileplus/app/modules/external_modules/restaurante/utils/meal_prices.dart';
 import 'package:uffmobileplus/app/modules/internal_modules/login/modules/google/services/auth_google_service.dart';
 import 'package:uffmobileplus/app/routes/app_routes.dart';
 import 'package:uffmobileplus/app/utils/uff_bond_ids.dart';
+import 'package:uffmobileplus/app/utils/ui_components/app_popups.dart';
 import 'package:uffmobileplus/app/data/services/crash_reporter.dart';
 
 /// Filtro de tipo do extrato.
@@ -83,17 +85,32 @@ class BalanceStatementController extends GetxController {
     super.onInit();
   }
 
-  Future<void> getUserBalance() async {
+  /// Botão de atualizar e "puxar para atualizar". Dentro da trava da
+  /// conferência, o toque não faz nada além do aviso.
+  Future<void> reloadBalance() async {
+    if (!ConferenciaPagamentos.podeConferir()) {
+      AppPopups.info('saldo_conferido_agora'.tr);
+      return;
+    }
+    await getUserBalance();
+  }
+
+  /// Confere as recargas no PagTesouro (se a trava permitir) e lê o extrato.
+  /// Com [conferir] falso (troca de período), só lê.
+  Future<void> getUserBalance({bool conferir = true}) async {
     isBusy.value = true;
     hasError.value = false;
     try {
       String userAcessToken =
           await externalModulesServices.getAccessToken() ?? "";
-      await repository.fetchUserBalance(
-        userIduff.value,
-        userAcessToken,
-        await _authGoogle.getFirebaseIdToken() ?? "",
-      );
+      if (conferir && ConferenciaPagamentos.podeConferir()) {
+        ConferenciaPagamentos.registrar();
+        await repository.fetchUserBalance(
+          userIduff.value,
+          userAcessToken,
+          await _authGoogle.getFirebaseIdToken() ?? "",
+        );
+      }
       userBalance = await repository.getUserBalance(
         userIduff.value,
         userAcessToken,
@@ -112,7 +129,7 @@ class BalanceStatementController extends GetxController {
   void setPeriod(double days) {
     if (days == period) return;
     filters["period"] = days;
-    getUserBalance();
+    getUserBalance(conferir: false);
   }
 
   void setTypeFilter(StatementFilter filter) => typeFilter.value = filter;

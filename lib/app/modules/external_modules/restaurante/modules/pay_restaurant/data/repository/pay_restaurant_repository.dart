@@ -15,6 +15,15 @@ class PayRestaurantRepository {
     return sctmService.getPaymentCode(idUff, accessToken, googleToken);
   }
 
+  /// Pede ao SCTM para conferir no PagTesouro as recargas pendentes.
+  Future<bool> refreshPayments(
+    String idUff,
+    String accessToken,
+    String googleToken,
+  ) {
+    return sctmService.refreshPayments(idUff, accessToken, googleToken);
+  }
+
   Future<UserBalance> getUserBalance(
     String idUff,
     String accessToken, {

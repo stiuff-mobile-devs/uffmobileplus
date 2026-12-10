@@ -15,8 +15,21 @@ class RechargeCardRepository {
     return await sctmService.getPaymentUrl(amount, idUff, acessToken, tokenGoogle);
   }
 
+  /// Pede ao SCTM para conferir no PagTesouro as recargas pendentes.
+  Future<bool> refreshPayments(
+    String idUff,
+    String accessToken,
+    String tokenGoogle,
+  ) {
+    return sctmService.refreshPayments(idUff, accessToken, tokenGoogle);
+  }
+
   /// Saldo atual, só para exibir no painel do topo (mesma chamada do Pagar).
-  Future<UserBalance> getUserBalance(String idUff, String accessToken) {
-    return sctmService.getUserBalance(idUff, accessToken, "");
+  Future<UserBalance> getUserBalance(
+    String idUff,
+    String accessToken,
+    String tokenGoogle,
+  ) {
+    return sctmService.getUserBalance(idUff, accessToken, tokenGoogle);
   }
 }
