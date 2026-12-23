@@ -213,7 +213,8 @@ class ExternalModulesController extends GetxController {
       gdiGroups: null,
     ),
 
-    /*
+    // Harpia: só aparece para quem está nos grupos do Google checados em
+    // [_isHidden]. O grupo nulo apenas ativa esse filtro.
     ExternalModules(
       iconSrc: 'assets/icons/monitora_uff.png',
       subtitle: 'monitora_uff',
@@ -221,16 +222,8 @@ class ExternalModulesController extends GetxController {
       url: '',
       interrogation: false,
       availableFor: everyone,
-      gdiGroups:  [
-        GdiGroups(
-         null,
-         null,
-         null,
-         null,
-         null,
-        ),
-      ],
-    ),*/
+      gdiGroups: [GdiGroups(null, null, null, null, null)],
+    ),
   ];
 
   // Começa com o catálogo completo, como antes, para os atalhos salvos não
